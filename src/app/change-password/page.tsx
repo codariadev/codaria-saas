@@ -1,14 +1,22 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getCurrentUser, getPendingEmail } from "@/lib/auth";
 import ChangePasswordForm from "./form";
 
 export default async function ChangePasswordPage() {
-  const cookieStore = await cookies();
-  const email = cookieStore.get("pending_email")?.value;
+  const pendingEmail = await getPendingEmail();
+  const user = await getCurrentUser();
 
-  if (!email) {
-    redirect("/login");
+  if (pendingEmail) {
+    return <ChangePasswordForm email={pendingEmail} />;
   }
 
-  return <ChangePasswordForm email={email} />;
+  if (user?.mustChangePassword) {
+    return <ChangePasswordForm email={user.email} />;
+  }
+
+  if (user) {
+    redirect("/dashboard");
+  }
+
+  redirect("/login");
 }

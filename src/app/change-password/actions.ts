@@ -3,28 +3,73 @@
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { hashPassword, getUserByEmail, verifyPassword, createSession } from "@/lib/auth";
+import {
+  clearPendingEmail,
+  createSession,
+  getCurrentUser,
+  getPendingEmail,
+  getUserByEmail,
+  hashPassword,
+  verifyPassword,
+} from "@/lib/auth";
 
-export async function changePasswordAction(email:string, currentPassword:string, newPassword:string) {
-    const user = await getUserByEmail(email);
+const MIN_PASSWORD_LENGTH = 8;
 
-    if (!user) {
-        return { error : "Usuário não encontrado"};
-    }
+export async function changePasswordAction(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string
+) {
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    return {
+      error: `A nova senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres`,
+    };
+  }
 
-    const isValid = await verifyPassword(currentPassword, user.passwordHash);
+  if (newPassword !== confirmPassword) {
+    return { error: "A confirmação da senha não confere" };
+  }
 
-    if (!isValid) {
-        return { error: "Senha atual incorreta"};
-    }
+  if (newPassword === currentPassword) {
+    return { error: "A nova senha deve ser diferente da senha atual" };
+  }
 
-    const newHash = await hashPassword(newPassword);
+  const pendingEmail = await getPendingEmail();
+  const currentUser = await getCurrentUser();
+  const email =
+    pendingEmail ?? (currentUser?.mustChangePassword ? currentUser.email : null);
 
-    await db.update(users).set({
-        passwordHash: newHash,
-        mustChangePassword: false,
+  if (!email) {
+    return { error: "Sessão de troca de senha expirada. Faça login novamente." };
+  }
+
+  const user = await getUserByEmail(email);
+
+  if (!user) {
+    return { error: "Usuário não encontrado" };
+  }
+
+  if (!pendingEmail && currentUser && currentUser.id !== user.id) {
+    return { error: "Sessão de troca de senha expirada. Faça login novamente." };
+  }
+
+  const isValid = await verifyPassword(currentPassword, user.passwordHash);
+
+  if (!isValid) {
+    return { error: "Senha atual incorreta" };
+  }
+
+  const newHash = await hashPassword(newPassword);
+
+  await db
+    .update(users)
+    .set({
+      passwordHash: newHash,
+      mustChangePassword: false,
     })
     .where(eq(users.id, user.id));
-await createSession(user.id);
-return { success: true }
+
+  await clearPendingEmail();
+  await createSession(user.id);
+  return { success: true };
 }

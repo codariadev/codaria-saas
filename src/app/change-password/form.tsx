@@ -8,15 +8,20 @@ export default function ChangePasswordForm({ email }: { email: string }) {
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    const result = await changePasswordAction(email, currentPassword, newPassword);
+    const result = await changePasswordAction(
+      currentPassword,
+      newPassword,
+      confirmPassword
+    );
 
     if (result.error) {
       setError(result.error);
@@ -74,8 +79,24 @@ export default function ChangePasswordForm({ email }: { email: string }) {
             id="new"
             type="password"
             required
+            minLength={8}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
+            className="w-full rounded-md border px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="confirm" className="text-sm font-medium">
+            Confirmar nova senha
+          </label>
+          <input
+            id="confirm"
+            type="password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
             className="w-full rounded-md border px-3 py-2 text-sm"
           />
         </div>
