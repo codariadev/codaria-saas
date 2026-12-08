@@ -10,7 +10,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import ClientForm, { type AdminClientInitial } from "./form";
-import { createClientAction, updateClientAction } from "./actions";
+import {
+  createClientAction,
+  deleteClientAction,
+  updateClientAction,
+} from "./actions";
 import type { AdminTenantRow } from "@/lib/admin";
 
 export type AdminClientGroup = {
@@ -32,7 +36,17 @@ export default function AdminClientList({
   clients: AdminClientGroup[];
 }) {
   const [modal, setModal] = useState<ModalState>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const open = modal !== null;
+
+  async function handleDelete(branchId: string) {
+    if (confirmDeleteId !== branchId) {
+      setConfirmDeleteId(branchId);
+      return;
+    }
+    setConfirmDeleteId(null);
+    await deleteClientAction(branchId);
+  }
 
   const title =
     modal?.mode === "edit"
@@ -74,7 +88,7 @@ export default function AdminClientList({
                   </p>
                 </div>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() =>
                     setModal({
@@ -142,6 +156,25 @@ export default function AdminClientList({
                         >
                           Editar
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(branch.id)}
+                          className={
+                            confirmDeleteId === branch.id
+                              ? "rounded-md px-2 py-1.5 text-sm font-medium text-red-300 hover:bg-red-400/10"
+                              : "rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                          }
+                        >
+                          {confirmDeleteId === branch.id
+                            ? "Confirmar exclusão?"
+                            : "Excluir"}
+                        </button>
+                        {confirmDeleteId === branch.id && (
+                          <p className="mt-1 text-xs text-red-300">
+                            Apaga a filial e todos os dados dela. Não tem
+                            volta.
+                          </p>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -123,6 +123,7 @@ export async function createClientAction(
     }
   }
 
+
   let owner = await getUserByEmail(ownerEmail);
   let tempPassword: string | undefined;
   if (!owner) {
@@ -202,10 +203,31 @@ export async function updateClientAction(
     return { error: "Já existe outro estabelecimento com esse slug." };
   }
 
+
   await db
     .update(tenants)
     .set({ name, branchLabel, slug, phone, address, updatedAt: new Date() })
     .where(eq(tenants.id, id));
+
+  revalidatePath("/admin");
+  redirect("/admin");
+}
+
+export async function deleteClientAction(tenantId: string): Promise<void> {
+  await requireAdmin();
+
+  const [tenant] = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
+  if (!tenant) redirect("/admin");
+
+  if (tenant.dbMode === "dedicated" && tenant.dbUrlEncrypted) {
+    const tenantDb = getTenantDb(tenant);
+    await tenantDb.delete(tenants).where(eq(tenants.id, tenantId));
+  }
+
+  await db.delete(tenants).where(eq(tenants.id, tenantId));
 
   revalidatePath("/admin");
   redirect("/admin");
