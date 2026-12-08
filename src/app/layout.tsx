@@ -12,6 +12,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Padrão visual do app (o mesmo do login): Poppins como fonte principal.
 const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],
@@ -21,7 +22,7 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Codaria SaaS",
   description:
-    "Gestão para barbearias e salões: agendamentos, clientes, profissionais, serviços, estoque e financeiro."
+    "Gestão para barbearias e salões: agendamentos, clientes, profissionais, serviços, estoque e financeiro.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -30,12 +30,12 @@ export default async function OnboardingPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-md rounded-2xl border-0 bg-surface text-surface-foreground shadow-xl shadow-black/20">
         <CardHeader>
           <CardTitle className="text-center text-2xl">
             {isFirst ? "Crie seu estabelecimento" : "Nova filial"}
           </CardTitle>
-          <CardDescription className="text-center">
+          <CardDescription className="text-center text-gray-400">
             {isFirst
               ? "Antes de começar, cadastre sua barbearia ou salão. Você será o dono deste estabelecimento."
               : "Cadastre uma nova filial do seu negócio. Você será o dono dela e poderá alternar entre as filiais na sidebar."}

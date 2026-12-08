@@ -52,19 +52,19 @@ function SidebarContent({
   const pathname = usePathname();
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="border-b px-5 py-4">
+    <div className="flex h-full flex-col bg-surface text-surface-foreground">
+      <div className="border-b border-white/10 px-5 py-4">
         <p className="text-base font-semibold leading-tight">Codaria SaaS</p>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+        <p className="mt-0.5 truncate text-xs text-gray-400">
           {tenantName ?? "Sem estabelecimento vinculado"}
         </p>
       </div>
 
       {/* Seletor de filial: alterna o estabelecimento atual. */}
-      <div className="border-b px-3 py-3">
+      <div className="border-b border-white/10 px-3 py-3">
         <label
           htmlFor="tenant-switcher"
-          className="mb-1.5 block px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          className="mb-1.5 block px-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400"
         >
           Estabelecimento
         </label>
@@ -72,7 +72,7 @@ function SidebarContent({
           id="tenant-switcher"
           value={currentTenantId}
           onChange={(e) => switchTenantAction(e.target.value)}
-          className="w-full rounded-lg border bg-background px-2.5 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-xl border border-white/20 bg-white/5 px-2.5 py-2 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {tenants.map((tenant) => (
             <option key={tenant.id} value={tenant.id}>
@@ -84,7 +84,7 @@ function SidebarContent({
         <Link
           href="/onboarding"
           onClick={onNavigate}
-          className="mt-2 block rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+          className="mt-2 block rounded-lg px-2 py-1.5 text-xs font-medium text-gray-400 hover:bg-white/5 hover:text-white"
         >
           + Nova filial
         </Link>
@@ -95,10 +95,10 @@ function SidebarContent({
           const Icon = item.icon;
           const isActive = item.href === pathname;
           const linkClass = cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+            "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
             isActive
-              ? "bg-accent text-accent-foreground"
-              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+              ? "bg-white/10 text-white"
+              : "text-gray-400 hover:bg-white/5 hover:text-white",
           );
 
           if (item.soon || !item.href) {
@@ -110,7 +110,7 @@ function SidebarContent({
               >
                 <Icon className="size-4 shrink-0" />
                 {item.label}
-                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
                   Em breve
                 </span>
               </span>
@@ -131,8 +131,8 @@ function SidebarContent({
         })}
       </nav>
 
-      <div className="border-t px-5 py-3">
-        <p className="text-xs text-muted-foreground">Codaria SaaS v0.1.0</p>
+      <div className="border-t border-white/10 px-5 py-3">
+        <p className="text-xs text-gray-500">Codaria SaaS v0.1.0</p>
       </div>
     </div>
   );
@@ -161,7 +161,7 @@ export default function DashboardShell({
   return (
     <div className="min-h-screen">
       {/* Sidebar fixa no desktop */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r bg-sidebar md:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-surface md:block">
         <SidebarContent
           tenantName={tenantName}
           tenants={tenants}
@@ -177,12 +177,12 @@ export default function DashboardShell({
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-sidebar shadow-xl">
+          <aside className="absolute inset-y-0 left-0 w-64 bg-surface shadow-xl">
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Fechar menu"
-              className="absolute right-3 top-3 rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+              className="absolute right-3 top-3 rounded-md p-1.5 text-gray-400 hover:bg-white/5"
             >
               <X className="size-5" />
             </button>
@@ -216,7 +216,7 @@ export default function DashboardShell({
             </p>
           </div>
 
-          <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground sm:flex">
+          <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-brand-foreground sm:flex">
             {initials}
           </span>
           {logoutButton}

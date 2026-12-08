@@ -65,9 +65,9 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
+        <Card className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <CardTitle className="text-sm font-medium text-gray-400">
               Estabelecimento
             </CardTitle>
           </CardHeader>
@@ -75,14 +75,14 @@ export default async function DashboardPage() {
             {tenant ? (
               <>
                 <p className="text-2xl font-semibold">{tenant.name}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-gray-400">
                   Criado em {tenant.createdAt.toLocaleDateString("pt-BR")}
                 </p>
               </>
             ) : (
               <>
                 <p className="text-lg font-semibold">Nenhum vínculo</p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-gray-400">
                   O cadastro de estabelecimento ainda não existe — é o próximo
                   passo antes dos módulos de negócio.
                 </p>
@@ -91,9 +91,9 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <CardTitle className="text-sm font-medium text-gray-400">
               Equipe
             </CardTitle>
           </CardHeader>
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
             {teamCount === null ? (
               <>
                 <p className="text-lg font-semibold">—</p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-gray-400">
                   Vincule um estabelecimento para ver a equipe.
                 </p>
               </>
@@ -110,7 +110,7 @@ export default async function DashboardPage() {
                 <p className="text-2xl font-semibold">
                   {teamCount} {teamCount === 1 ? "pessoa" : "pessoas"}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-gray-400">
                   Usuários deste estabelecimento.
                 </p>
               </>
@@ -118,15 +118,15 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <CardTitle className="text-sm font-medium text-gray-400">
               Sua conta
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-semibold">{memberSince}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-gray-400">
               Membro desde esta data.
             </p>
           </CardContent>
@@ -143,18 +143,23 @@ export default async function DashboardPage() {
           {MODULES.map((module) => {
             const Icon = module.icon;
             return (
-              <Card key={module.title}>
+              <Card
+                key={module.title}
+                className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20"
+              >
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <Icon className="size-5 text-muted-foreground" />
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <Icon className="size-5 text-gray-400" />
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-300">
                       Em breve
                     </span>
                   </div>
                   <CardTitle className="mt-2">{module.title}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <CardDescription>{module.description}</CardDescription>
+                  <CardDescription className="text-gray-400">
+                    {module.description}
+                  </CardDescription>
                 </CardContent>
               </Card>
             );
