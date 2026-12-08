@@ -4,6 +4,14 @@ import { requireCurrentTenant } from "@/lib/auth";
 import { listAppointments, type AppointmentRow } from "@/lib/appointments";
 import type { AppointmentStatus } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import AppointmentActions from "./appointment-actions";
 
@@ -63,31 +71,33 @@ function capitalizeFirst(text: string): string {
 
 function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
-          <th className="px-4 py-3 font-medium">Horário</th>
-          <th className="px-4 py-3 font-medium">Cliente</th>
-          <th className="hidden px-4 py-3 font-medium sm:table-cell">
+    <Table className="w-full text-sm">
+      <TableHeader>
+        <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+          <TableHead className="px-4 py-3 font-medium">Horário</TableHead>
+          <TableHead className="px-4 py-3 font-medium">Cliente</TableHead>
+          <TableHead className="hidden px-4 py-3 font-medium sm:table-cell">
             Serviço
-          </th>
-          <th className="px-4 py-3 font-medium">Status</th>
-          <th className="px-4 py-3 text-right font-medium">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
+          </TableHead>
+          <TableHead className="px-4 py-3 font-medium">Status</TableHead>
+          <TableHead className="px-4 py-3 text-right font-medium">
+            Ações
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((appointment) => (
-          <tr
+          <TableRow
             key={appointment.id}
             className="border-b border-white/10 last:border-0"
           >
-            <td className="whitespace-nowrap px-4 py-3">
+            <TableCell className="whitespace-nowrap px-4 py-3">
               <p className="font-medium text-white">
                 {formatTime(appointment.startsAt)} –{" "}
                 {formatTime(appointment.endsAt)}
               </p>
-            </td>
-            <td className="px-4 py-3">
+            </TableCell>
+            <TableCell className="px-4 py-3">
               <p className="font-medium text-white">
                 {appointment.client.name}
               </p>
@@ -97,14 +107,14 @@ function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
               <p className="mt-0.5 text-xs text-gray-400 sm:hidden">
                 {appointment.service.name}
               </p>
-            </td>
-            <td className="hidden px-4 py-3 sm:table-cell">
+            </TableCell>
+            <TableCell className="hidden px-4 py-3 sm:table-cell">
               <p className="text-gray-300">{appointment.service.name}</p>
               <p className="mt-0.5 text-xs text-gray-400">
                 {formatCents(appointment.service.priceCents)}
               </p>
-            </td>
-            <td className="px-4 py-3">
+            </TableCell>
+            <TableCell className="px-4 py-3">
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-xs font-medium",
@@ -113,19 +123,19 @@ function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
               >
                 {STATUS_LABEL[appointment.status]}
               </span>
-            </td>
-            <td className="px-4 py-3">
+            </TableCell>
+            <TableCell className="px-4 py-3">
               <div className="flex items-center justify-end gap-1">
                 <AppointmentActions
                   id={appointment.id}
                   status={appointment.status}
                 />
               </div>
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 

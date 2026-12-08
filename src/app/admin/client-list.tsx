@@ -4,6 +4,14 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -39,6 +47,8 @@ export default function AdminClientList({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const open = modal !== null;
 
+  // Excluir é em dois cliques: o primeiro arma a confirmação, o
+  // segundo apaga de verdade. Não tem volta.
   async function handleDelete(branchId: string) {
     if (confirmDeleteId !== branchId) {
       setConfirmDeleteId(branchId);
@@ -103,32 +113,38 @@ export default function AdminClientList({
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
-                    <th className="px-4 py-3 font-medium">Filial</th>
-                    <th className="px-4 py-3 font-medium">Banco</th>
-                    <th className="hidden px-4 py-3 font-medium md:table-cell">
+              <Table className="w-full text-sm">
+                <TableHeader>
+                  <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+                    <TableHead className="px-4 py-3 font-medium">
+                      Filial
+                    </TableHead>
+                    <TableHead className="px-4 py-3 font-medium">
+                      Banco
+                    </TableHead>
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Criada em
-                    </th>
-                    <th className="px-4 py-3 text-right font-medium">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-right font-medium">
+                      Ações
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {client.branches.map((branch) => (
-                    <tr
+                    <TableRow
                       key={branch.id}
                       className="border-b border-white/10 last:border-0"
                     >
-                      <td className="px-4 py-3">
+                      <TableCell className="px-4 py-3">
                         <p className="font-medium text-white">
                           {branch.branchLabel}
                         </p>
                         <p className="mt-0.5 text-xs text-gray-400">
                           {branch.slug}
                         </p>
-                      </td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell className="px-4 py-3">
                         <span
                           className={
                             branch.dbMode === "dedicated"
@@ -140,13 +156,13 @@ export default function AdminClientList({
                             ? "Dedicado"
                             : "Compartilhado"}
                         </span>
-                      </td>
-                      <td className="hidden px-4 py-3 text-gray-300 md:table-cell">
+                      </TableCell>
+                      <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
                         {new Date(branch.createdAt).toLocaleDateString(
                           "pt-BR",
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right">
                         <button
                           type="button"
                           onClick={() =>
@@ -175,11 +191,11 @@ export default function AdminClientList({
                             volta.
                           </p>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         ))

@@ -5,6 +5,14 @@ import { requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { formatCents } from "@/lib/money";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import DeleteButton from "@/components/delete-button";
 import { deleteServiceAction } from "./actions";
 
@@ -52,27 +60,31 @@ export default async function ServicesPage() {
               </Link>
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th className="px-4 py-3 font-medium">Serviço</th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
+            <Table className="w-full text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+                  <TableHead className="px-4 py-3 font-medium">
+                    Serviço
+                  </TableHead>
+                  <TableHead className="hidden px-4 py-3 font-medium sm:table-cell">
                     Preço
-                  </th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
+                  </TableHead>
+                  <TableHead className="hidden px-4 py-3 font-medium sm:table-cell">
                     Duração
-                  </th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                  <TableHead className="px-4 py-3 font-medium">Status</TableHead>
+                  <TableHead className="px-4 py-3 text-right font-medium">
+                    Ações
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((service) => (
-                  <tr
+                  <TableRow
                     key={service.id}
                     className="border-b border-white/10 last:border-0"
                   >
-                    <td className="px-4 py-3">
+                    <TableCell className="px-4 py-3">
                       <p className="font-medium text-white">{service.name}</p>
                       {service.description && (
                         <p className="mt-0.5 line-clamp-1 text-xs text-gray-400">
@@ -83,14 +95,14 @@ export default async function ServicesPage() {
                         {formatCents(service.priceCents)} ·{" "}
                         {service.durationMinutes} min
                       </p>
-                    </td>
-                    <td className="hidden px-4 py-3 sm:table-cell">
+                    </TableCell>
+                    <TableCell className="hidden px-4 py-3 sm:table-cell">
                       {formatCents(service.priceCents)}
-                    </td>
-                    <td className="hidden px-4 py-3 sm:table-cell">
+                    </TableCell>
+                    <TableCell className="hidden px-4 py-3 sm:table-cell">
                       {service.durationMinutes} min
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
                       <span
                         className={
                           service.active
@@ -100,8 +112,8 @@ export default async function ServicesPage() {
                       >
                         {service.active ? "Ativo" : "Inativo"}
                       </span>
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/dashboard/servicos/${service.id}/editar`}
@@ -115,11 +127,11 @@ export default async function ServicesPage() {
                           action={deleteServiceAction}
                         />
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

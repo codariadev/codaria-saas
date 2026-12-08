@@ -2,6 +2,14 @@ import Link from "next/link";
 import { requireCurrentTenant } from "@/lib/auth";
 import { listVisibleProfessionals } from "@/lib/professionals";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import DeleteButton from "@/components/delete-button";
 import { deleteProfessionalAction } from "./actions";
 
@@ -44,35 +52,37 @@ export default async function ProfessionalsPage() {
               </Link>
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th className="px-4 py-3 font-medium">Nome</th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
+            <Table className="w-full text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+                  <TableHead className="px-4 py-3 font-medium">Nome</TableHead>
+                  <TableHead className="hidden px-4 py-3 font-medium sm:table-cell">
                     Telefone
-                  </th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                  <TableHead className="px-4 py-3 font-medium">Status</TableHead>
+                  <TableHead className="px-4 py-3 text-right font-medium">
+                    Ações
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((professional) => (
-                  <tr
+                  <TableRow
                     key={professional.id}
                     className="border-b border-white/10 last:border-0"
                   >
-                    <td className="px-4 py-3">
+                    <TableCell className="px-4 py-3">
                       <p className="font-medium text-white">
                         {professional.name}
                       </p>
                       <p className="mt-0.5 text-xs text-gray-400 sm:hidden">
                         {professional.phone ?? "Sem telefone"}
                       </p>
-                    </td>
-                    <td className="hidden px-4 py-3 text-gray-300 sm:table-cell">
+                    </TableCell>
+                    <TableCell className="hidden px-4 py-3 text-gray-300 sm:table-cell">
                       {professional.phone ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
                       <span
                         className={
                           professional.active
@@ -82,8 +92,8 @@ export default async function ProfessionalsPage() {
                       >
                         {professional.active ? "Ativo" : "Inativo"}
                       </span>
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/dashboard/profissionais/${professional.id}/editar`}
@@ -97,11 +107,11 @@ export default async function ProfessionalsPage() {
                           action={deleteProfessionalAction}
                         />
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

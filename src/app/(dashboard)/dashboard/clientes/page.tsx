@@ -4,6 +4,14 @@ import { clients } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import DeleteButton from "@/components/delete-button";
 import { deleteClientAction } from "./actions";
 
@@ -51,26 +59,28 @@ export default async function ClientsPage() {
               </Link>
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th className="px-4 py-3 font-medium">Nome</th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
+            <Table className="w-full text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+                  <TableHead className="px-4 py-3 font-medium">Nome</TableHead>
+                  <TableHead className="hidden px-4 py-3 font-medium sm:table-cell">
                     Telefone
-                  </th>
-                  <th className="hidden px-4 py-3 font-medium md:table-cell">
+                  </TableHead>
+                  <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                     E-mail
-                  </th>
-                  <th className="px-4 py-3 text-right font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-right font-medium">
+                    Ações
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((client) => (
-                  <tr
+                  <TableRow
                     key={client.id}
                     className="border-b border-white/10 last:border-0"
                   >
-                    <td className="px-4 py-3">
+                    <TableCell className="px-4 py-3">
                       <p className="font-medium text-white">{client.name}</p>
                       {client.notes && (
                         <p className="mt-0.5 line-clamp-1 text-xs text-gray-400">
@@ -80,14 +90,14 @@ export default async function ClientsPage() {
                       <p className="mt-0.5 text-xs text-gray-400 sm:hidden">
                         {client.phone ?? "Sem telefone"}
                       </p>
-                    </td>
-                    <td className="hidden px-4 py-3 text-gray-300 sm:table-cell">
+                    </TableCell>
+                    <TableCell className="hidden px-4 py-3 text-gray-300 sm:table-cell">
                       {client.phone ?? "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 text-gray-300 md:table-cell">
+                    </TableCell>
+                    <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
                       {client.email ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/dashboard/clientes/${client.id}/editar`}
@@ -101,11 +111,11 @@ export default async function ClientsPage() {
                           action={deleteClientAction}
                         />
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
