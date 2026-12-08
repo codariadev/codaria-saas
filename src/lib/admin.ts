@@ -49,7 +49,7 @@ export async function listAllTenants(): Promise<AdminTenantRow[]> {
 
 export async function requireAdmin() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/api/auth/limpar-sessao");
   if (user.mustChangePassword) redirect("/change-password");
   if (!user.isAdmin) redirect("/dashboard");
   return user;

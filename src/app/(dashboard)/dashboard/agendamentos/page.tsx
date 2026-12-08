@@ -141,7 +141,7 @@ export default async function AppointmentsPage({
 
   const from = day;
   const to = addDays(day, view === "semana" ? 7 : 1);
-  const rows = await listAppointments(tenant.id, from, to);
+  const rows = await listAppointments(tenant, from, to);
 
   const step = view === "semana" ? 7 : 1;
   const prevParam = toDayParam(addDays(day, -step));

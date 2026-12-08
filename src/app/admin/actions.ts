@@ -9,6 +9,7 @@ import { memberships, tenants } from "@/db/schema";
 import { createUser, getUserByEmail } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin";
 import { encryptText } from "@/lib/encryption";
+import { getTenantDb } from "@/lib/tenant-db";
 import {
   migrateTenantDb,
   provisionDatabase,
@@ -17,7 +18,6 @@ import {
 
 export type AdminClientFormState = {
   error?: string;
-  /** Só quando o dono não tinha conta: a senha temporária, mostrada uma vez. */
   tempPassword?: string;
 } | null;
 
@@ -73,8 +73,6 @@ export async function createClientAction(
     return { error: "Já existe um estabelecimento com esse slug." };
   }
 
-  // O banco do cliente é preparado ANTES de criar o tenant: se
-  // provisionar, migrar ou conectar falhar, nada é criado pela metade.
   let dbUrlEncrypted: string | null = null;
 
   if (dbMode === "dedicated-existing") {
@@ -125,8 +123,6 @@ export async function createClientAction(
     }
   }
 
-  // Dono: usa a conta existente ou cria uma com senha temporária
-  // (troca obrigatória no primeiro acesso, como no create-user).
   let owner = await getUserByEmail(ownerEmail);
   let tempPassword: string | undefined;
   if (!owner) {
@@ -147,6 +143,19 @@ export async function createClientAction(
     })
     .returning();
 
+  if (tenant.dbMode === "dedicated") {
+    const tenantDb = getTenantDb(tenant);
+    await tenantDb.insert(tenants).values({
+      id: tenant.id,
+      name: tenant.name,
+      branchLabel: tenant.branchLabel,
+      slug: tenant.slug,
+      phone: tenant.phone,
+      address: tenant.address,
+      dbMode: "dedicated",
+    });
+  }
+
   await db.insert(memberships).values({
     userId: owner.id,
     tenantId: tenant.id,
@@ -154,8 +163,6 @@ export async function createClientAction(
   });
 
   revalidatePath("/admin");
-  // Com senha temporária não há redirect: o form mostra a senha
-  // uma vez, com link para a lista.
   if (tempPassword) return { tempPassword };
   redirect("/admin");
 }

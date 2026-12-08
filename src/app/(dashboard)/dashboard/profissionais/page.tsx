@@ -7,7 +7,7 @@ import { deleteProfessionalAction } from "./actions";
 
 export default async function ProfessionalsPage() {
   const tenant = await requireCurrentTenant();
-  const rows = await listVisibleProfessionals(tenant.id);
+  const rows = await listVisibleProfessionals(tenant);
 
   return (
     <div className="space-y-6">

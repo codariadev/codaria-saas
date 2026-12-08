@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, lt } from "drizzle-orm";
-import { db } from "@/db";
+import { getTenantDb, type TenantDbRef } from "@/lib/tenant-db";
 import { appointments, AppointmentStatus, clients, professionals, services } from "@/db/schema";
 
 export type AppointmentRow = {
@@ -19,11 +19,14 @@ export type AppointmentRow = {
 };
 
 export async function listAppointments(
-    tenantId: string,
+    tenant: TenantDbRef,
     from: Date,
     to: Date,
 ): Promise<AppointmentRow[]> {
-    const rows = await db
+    const tenantDb = getTenantDb(tenant);
+    const tenantId = tenant.id;
+
+    const rows = await tenantDb
         .select({
             id: appointments.id,
             startsAt: appointments.startsAt,

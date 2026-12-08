@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
 import { clients } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
 import { Card, CardContent } from "@/components/ui/card";
 import DeleteButton from "@/components/delete-button";
 import { deleteClientAction } from "./actions";
 
 export default async function ClientsPage() {
   const tenant = await requireCurrentTenant();
-  const rows = await db
+  const tenantDb = getTenantDb(tenant);
+  const rows = await tenantDb
     .select()
     .from(clients)
     .where(eq(clients.tenantId, tenant.id))

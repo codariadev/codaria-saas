@@ -9,6 +9,7 @@ import {
   services,
 } from "@/db/schema";
 import { countVisibleProfessionals } from "@/lib/professionals";
+import { getTenantDb } from "@/lib/tenant-db";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import {
   Card,
@@ -35,16 +36,18 @@ export default async function DashboardPage() {
       .where(eq(memberships.tenantId, tenant.id));
     const usersCount = team?.value ?? 0;
 
-    const [svc] = await db
+    const tenantDb = getTenantDb(tenant);
+
+    const [svc] = await tenantDb
       .select({ value: count() })
       .from(services)
       .where(eq(services.tenantId, tenant.id));
     servicesCount = svc?.value ?? 0;
 
-    professionalsCount = await countVisibleProfessionals(tenant.id);
+    professionalsCount = await countVisibleProfessionals(tenant);
     teamCount = usersCount + professionalsCount;
 
-    const [cli] = await db
+    const [cli] = await tenantDb
       .select({ value: count() })
       .from(clients)
       .where(eq(clients.tenantId, tenant.id));
@@ -54,7 +57,7 @@ export default async function DashboardPage() {
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-    const [apt] = await db
+    const [apt] = await tenantDb
       .select({ value: count() })
       .from(appointments)
       .where(
@@ -211,6 +214,7 @@ export default async function DashboardPage() {
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {modules.map((module) => {
             const Icon = module.icon;
+
             const card = (
               <Card className="h-full border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
                 <CardHeader>

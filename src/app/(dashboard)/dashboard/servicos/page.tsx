@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
 import { services } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
 import { formatCents } from "@/lib/money";
 import { Card, CardContent } from "@/components/ui/card";
 import DeleteButton from "@/components/delete-button";
@@ -10,7 +10,8 @@ import { deleteServiceAction } from "./actions";
 
 export default async function ServicesPage() {
   const tenant = await requireCurrentTenant();
-  const rows = await db
+  const tenantDb = getTenantDb(tenant);
+  const rows = await tenantDb
     .select()
     .from(services)
     .where(eq(services.tenantId, tenant.id))

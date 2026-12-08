@@ -18,7 +18,7 @@ export default async function EditProfessionalPage({
   const tenant = await requireCurrentTenant();
   const user = await getCurrentUser();
 
-  const professional = await getVisibleProfessional(tenant.id, id);
+  const professional = await getVisibleProfessional(tenant, id);
   if (!professional) notFound();
 
   const userTenants = user ? await getUserTenants(user.id) : [];
@@ -28,7 +28,7 @@ export default async function EditProfessionalPage({
     branchLabel: t.tenant.branchLabel,
   }));
 
-  const linkedIds = await getProfessionalTenantIds(professional.id);
+  const linkedIds = await getProfessionalTenantIds(tenant, professional.id);
   const selectedTenantIds =
     linkedIds.length > 0 ? linkedIds : [professional.tenantId];
 

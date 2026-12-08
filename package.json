@@ -9,6 +9,7 @@
     "lint": "eslint",
     "create-user": "tsx src/scripts/create-user.ts",
     "make-admin": "tsx src/scripts/make-admin.ts",
+    "seed-tenant-db": "tsx src/scripts/seed-tenant-db.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push"
   },

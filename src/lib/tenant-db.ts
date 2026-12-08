@@ -4,14 +4,13 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { decryptText } from "@/lib/encryption";
 
-type TenantDbRef = {
+export type TenantDbRef = {
   id: string;
   dbMode: string;
   dbUrlEncrypted: string | null;
 };
 
 const clients = new Map<string, typeof db>();
-
 export function getTenantDb(tenant: TenantDbRef) {
   if (tenant.dbMode !== "dedicated" || !tenant.dbUrlEncrypted) {
     return db;

@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
 import { services } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { requireCurrentTenant } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
 
 export type ServiceFormState = { error?: string } | null;
@@ -34,12 +34,13 @@ export async function createServiceAction(
   formData: FormData,
 ): Promise<ServiceFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
 
   const error = validate(fields);
   if (error) return { error };
 
-  await db.insert(services).values({
+  await tenantDb.insert(services).values({
     tenantId: tenant.id,
     name: fields.name,
     description: fields.description,
@@ -56,11 +57,10 @@ export async function updateServiceAction(
   formData: FormData,
 ): Promise<ServiceFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
-  // Confere que o serviço existe E pertence a este estabelecimento — o id
-  // vem do formulário, nunca confie nele sem checar o tenant.
-  const [existing] = await db
+  const [existing] = await tenantDb
     .select()
     .from(services)
     .where(and(eq(services.id, id), eq(services.tenantId, tenant.id)));
@@ -70,7 +70,7 @@ export async function updateServiceAction(
   const error = validate(fields);
   if (error) return { error };
 
-  await db
+  await tenantDb
     .update(services)
     .set({
       name: fields.name,
@@ -87,9 +87,10 @@ export async function updateServiceAction(
 
 export async function deleteServiceAction(formData: FormData) {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
-  await db
+  await tenantDb
     .delete(services)
     .where(and(eq(services.id, id), eq(services.tenantId, tenant.id)));
 

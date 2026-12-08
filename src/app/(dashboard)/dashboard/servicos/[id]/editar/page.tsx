@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
 import { services } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ServiceForm from "../../form";
 import { updateServiceAction } from "../../actions";
+import { getTenantDb } from "@/lib/tenant-db";
 
 export default async function EditServicePage({
   params,
@@ -15,8 +15,9 @@ export default async function EditServicePage({
 }) {
   const { id } = await params;
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
 
-  const [service] = await db
+  const [service] = await tenantDb
     .select()
     .from(services)
     .where(and(eq(services.id, id), eq(services.tenantId, tenant.id)));

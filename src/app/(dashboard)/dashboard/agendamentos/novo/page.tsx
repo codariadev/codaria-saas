@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
-import { db } from "@/db";
 import { clients, services } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
 import { listVisibleProfessionals } from "@/lib/professionals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AppointmentForm from "../form";
@@ -29,20 +29,21 @@ export default async function NewAppointmentPage({
   searchParams: Promise<{ data?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const { data } = await searchParams;
   const defaultDate = parseDayParam(data);
 
-  const clientsRows = await db
+  const clientsRows = await tenantDb
     .select({ id: clients.id, name: clients.name })
     .from(clients)
     .where(eq(clients.tenantId, tenant.id))
     .orderBy(asc(clients.name));
 
-  const professionalsRows = (await listVisibleProfessionals(tenant.id))
+  const professionalsRows = (await listVisibleProfessionals(tenant))
     .filter((p) => p.active)
     .map((p) => ({ id: p.id, name: p.name }));
 
-  const servicesRows = await db
+  const servicesRows = await tenantDb
     .select({
       id: services.id,
       name: services.name,

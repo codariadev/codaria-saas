@@ -3,9 +3,9 @@
 import { and, eq, gt, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
 import { appointments, clients, services } from "@/db/schema";
 import { getVisibleProfessional } from "@/lib/professionals";
+import { getTenantDb } from "@/lib/tenant-db";
 import { requireCurrentTenant } from "@/lib/auth";
 
 export type AppointmentFormState = { error?: string } | null;
@@ -26,6 +26,7 @@ export async function createAppointmentAction(
   formData: FormData,
 ): Promise<AppointmentFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
 
   if (!fields.clientId || !fields.professionalId || !fields.serviceId) {
@@ -50,7 +51,7 @@ export async function createAppointmentAction(
   }
 
   // O cliente precisa pertencer à filial atual.
-  const [client] = await db
+  const [client] = await tenantDb
     .select({ id: clients.id })
     .from(clients)
     .where(
@@ -65,7 +66,7 @@ export async function createAppointmentAction(
   // e estar ativo — o formulário só mostra os ativos, mas a checagem
   // aqui impede que alguém contorne isso enviando o formulário na mão.
   const professional = await getVisibleProfessional(
-    tenant.id,
+    tenant,
     fields.professionalId,
   );
   if (!professional) return { error: "Profissional não encontrado." };
@@ -74,7 +75,7 @@ export async function createAppointmentAction(
   }
 
   // O serviço precisa pertencer à filial atual e estar ativo.
-  const [service] = await db
+  const [service] = await tenantDb
     .select({
       id: services.id,
       durationMinutes: services.durationMinutes,
@@ -100,7 +101,7 @@ export async function createAppointmentAction(
   // 14:30–15:30 → 14:30 < 15:00 E 15:30 > 14:00 → conflito. Mas um novo
   // 15:00–16:00 não conflita, porque 15:00 não é menor que 15:00 —
   // terminar quando o outro começa é permitido.
-  const [conflict] = await db
+  const [conflict] = await tenantDb
     .select({ id: appointments.id })
     .from(appointments)
     .where(
@@ -118,7 +119,7 @@ export async function createAppointmentAction(
     };
   }
 
-  await db.insert(appointments).values({
+  await tenantDb.insert(appointments).values({
     tenantId: tenant.id,
     clientId: fields.clientId,
     professionalId: fields.professionalId,
@@ -139,8 +140,9 @@ async function setAppointmentStatus(
   status: "completed" | "cancelled",
 ) {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
 
-  const [existing] = await db
+  const [existing] = await tenantDb
     .select({ id: appointments.id, status: appointments.status })
     .from(appointments)
     .where(
@@ -155,7 +157,7 @@ async function setAppointmentStatus(
     return;
   }
 
-  await db
+  await tenantDb
     .update(appointments)
     .set({ status, updatedAt: new Date() })
     .where(eq(appointments.id, id));

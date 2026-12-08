@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
 import { clients } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ClientForm from "../../form";
 import { updateClientAction } from "../../actions";
+import { getTenantDb } from "@/lib/tenant-db";
 
 export default async function EditClientPage({
   params,
@@ -15,8 +15,9 @@ export default async function EditClientPage({
 }) {
   const { id } = await params;
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant)
 
-  const [client] = await db
+  const [client] = await tenantDb
     .select()
     .from(clients)
     .where(and(eq(clients.id, id), eq(clients.tenantId, tenant.id)));

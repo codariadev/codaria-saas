@@ -1,19 +1,24 @@
-import { db } from "@/db";
+import { getTenantDb, type TenantDbRef } from "@/lib/tenant-db";
 import { professionalTenants, professionals } from "@/db/schema";
 import { and, asc, eq, inArray, notInArray, or } from "drizzle-orm";
 
 type Professional = typeof professionals.$inferSelect;
 
-export async function listVisibleProfessionals(tenantId: string): Promise<Professional[]> {
-    const linked = await db.select({ professionalId: professionalTenants.professionalId }).from(professionalTenants).where(eq(professionalTenants.tenantId, tenantId));
+export async function listVisibleProfessionals(
+  tenant: TenantDbRef,
+): Promise<Professional[]> {
+    const tenantDb = getTenantDb(tenant);
+    const tenantId = tenant.id;
+
+    const linked = await tenantDb.select({ professionalId: professionalTenants.professionalId }).from(professionalTenants).where(eq(professionalTenants.tenantId, tenantId));
     const linkedIds = linked.map((row) => row.professionalId);
 
-    const allLinked = await db
+    const allLinked = await tenantDb
         .select({ professionalId: professionalTenants.professionalId })
         .from(professionalTenants);
     const allLinkedIds = allLinked.map((row) => row.professionalId);
 
-    const rows = await db
+    const rows = await tenantDb
         .select()
         .from(professionals)
         .where(
@@ -35,23 +40,26 @@ export async function listVisibleProfessionals(tenantId: string): Promise<Profes
 }
 
 export async function countVisibleProfessionals(
-    tenantId: string
+    tenant: TenantDbRef,
 ): Promise<number> {
-    const rows = await listVisibleProfessionals(tenantId);
+    const rows = await listVisibleProfessionals(tenant);
     return rows.length;
 }
 
 export async function getVisibleProfessional(
-  tenantId: string,
+  tenant: TenantDbRef,
   professionalId: string,
 ): Promise<Professional | null> {
-  const [row] = await db
+  const tenantDb = getTenantDb(tenant);
+  const tenantId = tenant.id;
+
+  const [row] = await tenantDb
     .select()
     .from(professionals)
     .where(eq(professionals.id, professionalId));
   if (!row) return null;
 
-  const links = await db
+  const links = await tenantDb
     .select()
     .from(professionalTenants)
     .where(eq(professionalTenants.professionalId, professionalId));
@@ -61,9 +69,11 @@ export async function getVisibleProfessional(
 }
 
 export async function getProfessionalTenantIds(
+  tenant: TenantDbRef,
   professionalId: string,
 ): Promise<string[]> {
-  const links = await db
+  const tenantDb = getTenantDb(tenant);
+  const links = await tenantDb
     .select({ tenantId: professionalTenants.tenantId })
     .from(professionalTenants)
     .where(eq(professionalTenants.professionalId, professionalId));

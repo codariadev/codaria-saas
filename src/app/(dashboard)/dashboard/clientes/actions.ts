@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
 import { clients } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { requireCurrentTenant } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
 
 export type ClientFormState = { error?: string } | null;
 
@@ -31,12 +31,13 @@ export async function createClientAction(
   formData: FormData,
 ): Promise<ClientFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
 
   const error = validate(fields);
   if (error) return { error };
 
-  await db.insert(clients).values({
+  await tenantDb.insert(clients).values({
     tenantId: tenant.id,
     name: fields.name,
     phone: fields.phone,
@@ -52,10 +53,10 @@ export async function updateClientAction(
   formData: FormData,
 ): Promise<ClientFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
-  // Confere que o cliente existe E pertence a este estabelecimento.
-  const [existing] = await db
+  const [existing] = await tenantDb
     .select()
     .from(clients)
     .where(and(eq(clients.id, id), eq(clients.tenantId, tenant.id)));
@@ -65,7 +66,7 @@ export async function updateClientAction(
   const error = validate(fields);
   if (error) return { error };
 
-  await db
+  await tenantDb
     .update(clients)
     .set({
       name: fields.name,
@@ -81,9 +82,10 @@ export async function updateClientAction(
 
 export async function deleteClientAction(formData: FormData) {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
-  await db
+  await tenantDb
     .delete(clients)
     .where(and(eq(clients.id, id), eq(clients.tenantId, tenant.id)));
 

@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
 import { professionalTenants, professionals } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import {
@@ -10,6 +9,7 @@ import {
   getUserTenants,
   requireCurrentTenant,
 } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
 import { getVisibleProfessional } from "@/lib/professionals";
 
 export type ProfessionalFormState = { error?: string } | null;
@@ -39,6 +39,7 @@ export async function createProfessionalAction(
   formData: FormData,
 ): Promise<ProfessionalFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
 
   if (fields.name.length < 2) {
@@ -49,7 +50,7 @@ export async function createProfessionalAction(
   const tenantIds =
     selectedTenantIds.length > 0 ? selectedTenantIds : [tenant.id];
 
-  const [created] = await db
+  const [created] = await tenantDb
     .insert(professionals)
     .values({
       tenantId: tenant.id,
@@ -59,7 +60,7 @@ export async function createProfessionalAction(
     })
     .returning();
 
-  await db.insert(professionalTenants).values(
+  await tenantDb.insert(professionalTenants).values(
     tenantIds.map((tenantId) => ({
       professionalId: created.id,
       tenantId,
@@ -74,9 +75,10 @@ export async function updateProfessionalAction(
   formData: FormData,
 ): Promise<ProfessionalFormState> {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
-  const existing = await getVisibleProfessional(tenant.id, id);
+  const existing = await getVisibleProfessional(tenant, id);
   if (!existing) return { error: "Profissional não encontrado." };
 
   const fields = readFields(formData);
@@ -91,7 +93,7 @@ export async function updateProfessionalAction(
     };
   }
 
-  await db
+  await tenantDb
     .update(professionals)
     .set({
       name: fields.name,
@@ -101,10 +103,10 @@ export async function updateProfessionalAction(
     })
     .where(eq(professionals.id, id));
 
-  await db
+  await tenantDb
     .delete(professionalTenants)
     .where(eq(professionalTenants.professionalId, id));
-  await db.insert(professionalTenants).values(
+  await tenantDb.insert(professionalTenants).values(
     selectedTenantIds.map((tenantId) => ({
       professionalId: id,
       tenantId,
@@ -116,15 +118,16 @@ export async function updateProfessionalAction(
 
 export async function deleteProfessionalAction(formData: FormData) {
   const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
-  const existing = await getVisibleProfessional(tenant.id, id);
+  const existing = await getVisibleProfessional(tenant, id);
   if (!existing) {
     revalidatePath("/dashboard/profissionais");
     return;
   }
 
-  await db.delete(professionals).where(eq(professionals.id, id));
+  await tenantDb.delete(professionals).where(eq(professionals.id, id));
 
   revalidatePath("/dashboard/profissionais");
 }
