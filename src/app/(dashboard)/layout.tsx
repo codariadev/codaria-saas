@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
-import { destroySession, getCurrentUser } from "@/lib/auth";
+import { LogOut } from "lucide-react";
+import { destroySession, getCurrentTenant, getCurrentUser } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import DashboardShell from "@/components/dashboard-shell";
 
 export default async function DashboardLayout({
   children,
@@ -16,26 +19,31 @@ export default async function DashboardLayout({
     redirect("/change-password");
   }
 
+  const tenant = await getCurrentTenant();
+
   async function logout() {
     "use server";
     await destroySession();
     redirect("/login");
   }
 
+  const logoutButton = (
+    <form action={logout}>
+      <Button type="submit" variant="ghost" size="sm">
+        <LogOut className="size-4" />
+        <span className="hidden sm:inline">Sair</span>
+      </Button>
+    </form>
+  );
+
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b px-6 py-4">
-        <h1 className="text-lg font-semibold">Codaria SaaS</h1>
-        <form action={logout}>
-          <button
-            type="submit"
-            className="text-sm text-muted-foreground hover:underline"
-          >
-            Sair
-          </button>
-        </form>
-      </header>
-      <main className="p-6">{children}</main>
-    </div>
+    <DashboardShell
+      userName={user.name}
+      userEmail={user.email}
+      tenantName={tenant?.name ?? null}
+      logoutButton={logoutButton}
+    >
+      {children}
+    </DashboardShell>
   );
 }
