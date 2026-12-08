@@ -20,9 +20,11 @@ export async function loginAction(email: string, password: string) {
     return { redirect: "/change-password" };
   }
 
-  // Primeiro vínculo vira o tenant atual da sessão. Quem ainda não tem
-  // estabelecimento entra com tenant null e o layout do dashboard manda
-  // para o onboarding.
+  if (user.isAdmin) {
+    await createSession(user.id, null);
+    return { redirect: "/admin" };
+ }
+
   const userTenants = await getUserTenants(user.id);
   await createSession(user.id, userTenants[0]?.tenant.id ?? null);
   return { redirect: "/dashboard" };

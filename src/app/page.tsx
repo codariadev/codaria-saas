@@ -8,6 +8,10 @@ export default async function Home() {
     redirect("/change-password");
   }
 
+    if (user?.isAdmin) {
+    redirect("/admin");
+  }
+
   if (user) {
     redirect("/dashboard");
   }

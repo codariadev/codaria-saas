@@ -17,6 +17,8 @@ export const tenants = pgTable("tenants", {
   slug: text("slug").notNull().unique(),
   phone: text("phone"),
   address: text("address"),
+  dbMode: text("db_mode").notNull().default("shared"),
+  dbUrlEncrypted: text("db_url_encrypted"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -47,6 +49,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   mustChangePassword: boolean("must_change_password").default(true).notNull(),
+  isAdmin: boolean("is_admin").default(false).notNull(),
   name: text("name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -76,7 +79,7 @@ export const professionalTenants = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     professionalId: uuid("professional_id").notNull().references(() => professionals.id, { onDelete: "cascade" }),
     tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
-    createAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex("professional_tenants_unique").on(t.professionalId, t.tenantId),

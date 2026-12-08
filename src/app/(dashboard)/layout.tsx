@@ -24,7 +24,12 @@ export default async function DashboardLayout({
     redirect("/change-password");
   }
 
+  if (user.isAdmin) {
+    redirect("/admin");
+  }
+  
   const userTenants = await getUserTenants(user.id);
+  
   if (userTenants.length === 0) {
     redirect("/onboarding");
   }
@@ -59,7 +64,7 @@ export default async function DashboardLayout({
         branchLabel: t.tenant.branchLabel,
         role: t.role,
       }))}
-      
+
       currentTenantId={tenant?.id ?? userTenants[0].tenant.id}
       logoutButton={logoutButton}
     >

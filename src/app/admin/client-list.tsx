@@ -1,0 +1,190 @@
+"use client";
+
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import ClientForm, { type AdminClientInitial } from "./form";
+import { createClientAction, updateClientAction } from "./actions";
+import type { AdminTenantRow } from "@/lib/admin";
+
+export type AdminClientGroup = {
+  key: string;
+  name: string;
+  ownerEmail: string;
+  branches: AdminTenantRow[];
+};
+
+type ModalState =
+  | { mode: "create" }
+  | { mode: "create-branch"; name: string; ownerEmail: string }
+  | { mode: "edit"; tenant: AdminTenantRow }
+  | null;
+
+export default function AdminClientList({
+  clients,
+}: {
+  clients: AdminClientGroup[];
+}) {
+  const [modal, setModal] = useState<ModalState>(null);
+  const open = modal !== null;
+
+  const title =
+    modal?.mode === "edit"
+      ? `Editar cliente — ${modal.tenant.name} — ${modal.tenant.branchLabel}`
+      : modal?.mode === "create-branch"
+        ? `Nova filial — ${modal.name}`
+        : "Novo cliente";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-end">
+        <Button onClick={() => setModal({ mode: "create" })}>
+          Novo cliente
+        </Button>
+      </div>
+
+      {clients.length === 0 ? (
+        <Card className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
+          <CardContent className="px-4 py-12 text-center">
+            <p className="font-medium">Nenhum cliente por aqui ainda</p>
+            <p className="mt-1 text-sm text-gray-400">
+              Use o botão acima para criar o primeiro cliente.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        clients.map((client) => (
+          <Card
+            key={client.key}
+            className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20"
+          >
+            <CardHeader>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <CardTitle>{client.name}</CardTitle>
+                  <p className="mt-1 text-sm text-gray-400">
+                    {client.ownerEmail} · {client.branches.length}{" "}
+                    {client.branches.length === 1 ? "filial" : "filiais"}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setModal({
+                      mode: "create-branch",
+                      name: client.name,
+                      ownerEmail: client.ownerEmail,
+                    })
+                  }
+                >
+                  + Nova filial
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+                    <th className="px-4 py-3 font-medium">Filial</th>
+                    <th className="px-4 py-3 font-medium">Banco</th>
+                    <th className="hidden px-4 py-3 font-medium md:table-cell">
+                      Criada em
+                    </th>
+                    <th className="px-4 py-3 text-right font-medium">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {client.branches.map((branch) => (
+                    <tr
+                      key={branch.id}
+                      className="border-b border-white/10 last:border-0"
+                    >
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-white">
+                          {branch.branchLabel}
+                        </p>
+                        <p className="mt-0.5 text-xs text-gray-400">
+                          {branch.slug}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={
+                            branch.dbMode === "dedicated"
+                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
+                          }
+                        >
+                          {branch.dbMode === "dedicated"
+                            ? "Dedicado"
+                            : "Compartilhado"}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-3 text-gray-300 md:table-cell">
+                        {new Date(branch.createdAt).toLocaleDateString(
+                          "pt-BR",
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setModal({ mode: "edit", tenant: branch })
+                          }
+                          className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                        >
+                          Editar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        ))
+      )}
+
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setModal(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          {modal?.mode === "edit" ? (
+            <ClientForm
+              initial={modal.tenant as AdminClientInitial}
+              action={updateClientAction}
+              submitLabel="Salvar alterações"
+              onClose={() => setModal(null)}
+            />
+          ) : modal?.mode === "create-branch" ? (
+            <ClientForm
+              preset={{ name: modal.name, ownerEmail: modal.ownerEmail }}
+              action={createClientAction}
+              submitLabel="Criar filial"
+              onClose={() => setModal(null)}
+            />
+          ) : modal ? (
+            <ClientForm
+              action={createClientAction}
+              submitLabel="Criar cliente"
+              onClose={() => setModal(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

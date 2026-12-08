@@ -1,15 +1,5 @@
 import { createUser } from "@/lib/auth";
 
-/**
- * Cria um usuário no banco. As credenciais vêm dos argumentos da linha de
- * comando — nunca deixe e-mail/senha fixos no código.
- *
- * Uso:
- *   pnpm create-user <email> <senha> [nome]
- *
- * O usuário nasce sem estabelecimento: depois do primeiro login, o
- * onboarding pede para criar a primeira filial.
- */
 async function main() {
   const [email, password, name] = process.argv.slice(2);
 
