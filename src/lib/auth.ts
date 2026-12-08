@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { tenants, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import {
@@ -35,7 +35,12 @@ export async function getUserById(id: string) {
   return user ?? null;
 }
 
-export async function createUser(email: string, password: string, name?: string) {
+export async function createUser(
+  email: string,
+  password: string,
+  name?: string,
+  tenantId?: string,
+) {
   const passwordHash = await hashPassword(password);
   const [user] = await db
     .insert(users)
@@ -43,20 +48,32 @@ export async function createUser(email: string, password: string, name?: string)
       email: email.toLowerCase(),
       passwordHash,
       name,
+      tenantId: tenantId ?? null,
       mustChangePassword: true,
     })
     .returning();
   return user;
 }
 
-export async function createSession(userId: string) {
+export async function createSession(
+  userId: string,
+  tenantId: string | null = null,
+) {
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, encodeSessionToken(userId), sessionCookieOptions);
+  cookieStore.set(
+    SESSION_COOKIE,
+    encodeSessionToken(userId, tenantId),
+    sessionCookieOptions,
+  );
+}
+
+export async function getSessionPayload() {
+  const cookieStore = await cookies();
+  return decodeSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
 }
 
 export async function getSession() {
-  const cookieStore = await cookies();
-  const payload = decodeSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
+  const payload = await getSessionPayload();
   return payload?.userId ?? null;
 }
 
@@ -64,6 +81,16 @@ export async function getCurrentUser() {
   const userId = await getSession();
   if (!userId) return null;
   return getUserById(userId);
+}
+
+export async function getCurrentTenant() {
+  const user = await getCurrentUser();
+  if (!user?.tenantId) return null;
+  const [tenant] = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, user.tenantId));
+  return tenant ?? null;
 }
 
 export async function destroySession() {
@@ -76,7 +103,7 @@ export async function setPendingEmail(email: string) {
   cookieStore.set(
     PENDING_EMAIL_COOKIE,
     encodePendingEmailToken(email),
-    pendingEmailCookieOptions
+    pendingEmailCookieOptions,
   );
 }
 

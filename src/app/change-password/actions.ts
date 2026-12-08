@@ -18,7 +18,7 @@ const MIN_PASSWORD_LENGTH = 8;
 export async function changePasswordAction(
   currentPassword: string,
   newPassword: string,
-  confirmPassword: string
+  confirmPassword: string,
 ) {
   if (newPassword.length < MIN_PASSWORD_LENGTH) {
     return {
@@ -37,10 +37,13 @@ export async function changePasswordAction(
   const pendingEmail = await getPendingEmail();
   const currentUser = await getCurrentUser();
   const email =
-    pendingEmail ?? (currentUser?.mustChangePassword ? currentUser.email : null);
+    pendingEmail ??
+    (currentUser?.mustChangePassword ? currentUser.email : null);
 
   if (!email) {
-    return { error: "Sessão de troca de senha expirada. Faça login novamente." };
+    return {
+      error: "Sessão de troca de senha expirada. Faça login novamente.",
+    };
   }
 
   const user = await getUserByEmail(email);
@@ -50,7 +53,9 @@ export async function changePasswordAction(
   }
 
   if (!pendingEmail && currentUser && currentUser.id !== user.id) {
-    return { error: "Sessão de troca de senha expirada. Faça login novamente." };
+    return {
+      error: "Sessão de troca de senha expirada. Faça login novamente.",
+    };
   }
 
   const isValid = await verifyPassword(currentPassword, user.passwordHash);
@@ -70,6 +75,6 @@ export async function changePasswordAction(
     .where(eq(users.id, user.id));
 
   await clearPendingEmail();
-  await createSession(user.id);
+  await createSession(user.id, user.tenantId ?? null);
   return { success: true };
 }

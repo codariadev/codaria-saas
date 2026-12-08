@@ -19,6 +19,6 @@ export async function loginAction(email: string, password: string) {
     return { redirect: "/change-password" };
   }
 
-  await createSession(user.id);
+  await createSession(user.id, user.tenantId ?? null);
   return { redirect: "/dashboard" };
 }
