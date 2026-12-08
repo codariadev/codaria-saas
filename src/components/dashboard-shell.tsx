@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { switchTenantAction } from "@/app/(dashboard)/actions";
 
 type NavItem = {
   label: string;
@@ -28,9 +29,9 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Agendamentos", icon: CalendarDays, soon: true },
-  { label: "Clientes", icon: Users, soon: true },
-  { label: "Profissionais", icon: Scissors, soon: true },
-  { label: "Serviços", icon: ClipboardList, soon: true },
+  { label: "Clientes", href: "/dashboard/clientes", icon: Users },
+  { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
+  { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
   { label: "Estoque", icon: Package, soon: true },
   { label: "Financeiro", icon: Wallet, soon: true },
   { label: "Relatórios", icon: BarChart3, soon: true },
@@ -39,9 +40,13 @@ const NAV_ITEMS: NavItem[] = [
 
 function SidebarContent({
   tenantName,
+  tenants,
+  currentTenantId,
   onNavigate,
 }: {
   tenantName: string | null;
+  tenants: { id: string; name: string; role: string }[];
+  currentTenantId: string;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -53,6 +58,36 @@ function SidebarContent({
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {tenantName ?? "Sem estabelecimento vinculado"}
         </p>
+      </div>
+
+      {/* Seletor de filial: alterna o estabelecimento atual. */}
+      <div className="border-b px-3 py-3">
+        <label
+          htmlFor="tenant-switcher"
+          className="mb-1.5 block px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+        >
+          Estabelecimento
+        </label>
+        <select
+          id="tenant-switcher"
+          value={currentTenantId}
+          onChange={(e) => switchTenantAction(e.target.value)}
+          className="w-full rounded-lg border bg-background px-2.5 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {tenants.map((tenant) => (
+            <option key={tenant.id} value={tenant.id}>
+              {tenant.name}
+              {tenant.role === "owner" ? " (dono)" : ""}
+            </option>
+          ))}
+        </select>
+        <Link
+          href="/onboarding"
+          onClick={onNavigate}
+          className="mt-2 block rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+        >
+          + Nova filial
+        </Link>
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -107,12 +142,16 @@ export default function DashboardShell({
   userName,
   userEmail,
   tenantName,
+  tenants,
+  currentTenantId,
   logoutButton,
   children,
 }: {
   userName: string | null;
   userEmail: string;
   tenantName: string | null;
+  tenants: { id: string; name: string; role: string }[];
+  currentTenantId: string;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -123,7 +162,11 @@ export default function DashboardShell({
     <div className="min-h-screen">
       {/* Sidebar fixa no desktop */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r bg-sidebar md:block">
-        <SidebarContent tenantName={tenantName} />
+        <SidebarContent
+          tenantName={tenantName}
+          tenants={tenants}
+          currentTenantId={currentTenantId}
+        />
       </aside>
 
       {/* Sidebar deslizante no mobile */}
@@ -145,6 +188,8 @@ export default function DashboardShell({
             </button>
             <SidebarContent
               tenantName={tenantName}
+              tenants={tenants}
+              currentTenantId={currentTenantId}
               onNavigate={() => setMenuOpen(false)}
             />
           </aside>

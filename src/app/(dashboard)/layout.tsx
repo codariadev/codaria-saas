@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { destroySession, getCurrentTenant, getCurrentUser } from "@/lib/auth";
+import {
+  destroySession,
+  getCurrentTenant,
+  getCurrentUser,
+  getUserTenants,
+} from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import DashboardShell from "@/components/dashboard-shell";
 
@@ -17,6 +22,13 @@ export default async function DashboardLayout({
 
   if (user.mustChangePassword) {
     redirect("/change-password");
+  }
+
+  // Sem nenhum vínculo, o usuário precisa criar a primeira filial antes
+  // de entrar no dashboard.
+  const userTenants = await getUserTenants(user.id);
+  if (userTenants.length === 0) {
+    redirect("/onboarding");
   }
 
   const tenant = await getCurrentTenant();
@@ -41,6 +53,12 @@ export default async function DashboardLayout({
       userName={user.name}
       userEmail={user.email}
       tenantName={tenant?.name ?? null}
+      tenants={userTenants.map((t) => ({
+        id: t.tenant.id,
+        name: t.tenant.name,
+        role: t.role,
+      }))}
+      currentTenantId={tenant?.id ?? userTenants[0].tenant.id}
       logoutButton={logoutButton}
     >
       {children}
