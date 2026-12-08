@@ -1,0 +1,66 @@
+import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { db } from "@/db";
+import { appointments, AppointmentStatus, clients, professionals, services } from "@/db/schema";
+
+export type AppointmentRow = {
+    id: string;
+    startsAt: Date;
+    endsAt: Date;
+    status: AppointmentStatus;
+    notes: string | null;
+    client: { id: string; name: string; phone: string | null };
+    professional: { id: string; name: string };
+    service: {
+        id: string;
+        name: string;
+        priceCents: number;
+        durationMinutes: number;
+    };
+};
+
+export async function listAppointments(
+    tenantId: string,
+    from: Date,
+    to: Date,
+): Promise<AppointmentRow[]> {
+    const rows = await db
+        .select({
+            id: appointments.id,
+            startsAt: appointments.startsAt,
+            endsAt: appointments.endsAt,
+            status: appointments.status,
+            notes: appointments.notes,
+            client: {
+                id: clients.id,
+                name: clients.name,
+                phone: clients.phone,
+            },
+            professional: {
+                id: professionals.id,
+                name: professionals.name,
+            },
+            service: {
+                id: services.id,
+                name: services.name,
+                priceCents: services.priceCents,
+                durationMinutes: services.durationMinutes,
+            },
+        })
+        .from(appointments)
+        .innerJoin(clients, eq(appointments.clientId, clients.id))
+        .innerJoin(professionals, eq(appointments.professionalId, professionals.id))
+        .innerJoin(services, eq(appointments.serviceId, services.id))
+        .where(
+            and(
+                eq(appointments.tenantId, tenantId),
+                gte(appointments.startsAt, from),
+                lt(appointments.startsAt, to),
+            ),
+        )
+        .orderBy(asc(appointments.startsAt));
+
+    return rows.map((row) => ({
+        ...row,
+        status: row.status as AppointmentStatus,
+    }));
+}

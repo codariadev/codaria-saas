@@ -77,11 +77,11 @@ export default async function DashboardPage() {
       title: "Agendamentos de hoje",
       description:
         todayAppointments === 0
-          ? "Nenhum agendamento para hoje — a tela de agendamento chega no próximo marco."
+          ? "Nenhum agendamento para hoje."
           : `${todayAppointments} ${todayAppointments === 1 ? "agendamento" : "agendamentos"} para hoje.`,
       icon: CalendarDays,
-      href: null as string | null,
-      soon: true,
+      href: "/dashboard/agendamentos",
+      soon: false,
       count: todayAppointments,
     },
     {
@@ -216,15 +216,7 @@ export default async function DashboardPage() {
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <Icon className="size-5 text-gray-400" />
-                    {module.soon ? (
-                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-300">
-                        Em breve
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
-                        {module.count}
-                      </span>
-                    )}
+                    
                   </div>
                   <CardTitle className="mt-2">{module.title}</CardTitle>
                 </CardHeader>

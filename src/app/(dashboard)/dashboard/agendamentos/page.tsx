@@ -1,0 +1,289 @@
+import Link from "next/link";
+import { formatCents } from "@/lib/money";
+import { requireCurrentTenant } from "@/lib/auth";
+import { listAppointments, type AppointmentRow } from "@/lib/appointments";
+import type { AppointmentStatus } from "@/db/schema";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import AppointmentActions from "./appointment-actions";
+
+const STATUS_LABEL: Record<AppointmentStatus, string> = {
+  scheduled: "Agendado",
+  completed: "Concluído",
+  cancelled: "Cancelado",
+};
+
+const STATUS_CLASS: Record<AppointmentStatus, string> = {
+  scheduled: "bg-brand/20 text-brand",
+  completed: "bg-emerald-400/15 text-emerald-300",
+  cancelled: "bg-white/10 text-gray-400",
+};
+
+function parseDayParam(value: string | undefined): Date {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return today;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return Number.isNaN(parsed.getTime()) ? today : parsed;
+}
+
+function toDayParam(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatDayHeading(date: Date): string {
+  return date.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function capitalizeFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+          <th className="px-4 py-3 font-medium">Horário</th>
+          <th className="px-4 py-3 font-medium">Cliente</th>
+          <th className="hidden px-4 py-3 font-medium sm:table-cell">
+            Serviço
+          </th>
+          <th className="px-4 py-3 font-medium">Status</th>
+          <th className="px-4 py-3 text-right font-medium">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((appointment) => (
+          <tr
+            key={appointment.id}
+            className="border-b border-white/10 last:border-0"
+          >
+            <td className="whitespace-nowrap px-4 py-3">
+              <p className="font-medium text-white">
+                {formatTime(appointment.startsAt)} –{" "}
+                {formatTime(appointment.endsAt)}
+              </p>
+            </td>
+            <td className="px-4 py-3">
+              <p className="font-medium text-white">
+                {appointment.client.name}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-400">
+                {appointment.professional.name}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-400 sm:hidden">
+                {appointment.service.name}
+              </p>
+            </td>
+            <td className="hidden px-4 py-3 sm:table-cell">
+              <p className="text-gray-300">{appointment.service.name}</p>
+              <p className="mt-0.5 text-xs text-gray-400">
+                {formatCents(appointment.service.priceCents)}
+              </p>
+            </td>
+            <td className="px-4 py-3">
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-xs font-medium",
+                  STATUS_CLASS[appointment.status],
+                )}
+              >
+                {STATUS_LABEL[appointment.status]}
+              </span>
+            </td>
+            <td className="px-4 py-3">
+              <div className="flex items-center justify-end gap-1">
+                <AppointmentActions
+                  id={appointment.id}
+                  status={appointment.status}
+                />
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default async function AppointmentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ data?: string; vista?: string }>;
+}) {
+  const tenant = await requireCurrentTenant();
+  const { data, vista } = await searchParams;
+  const view = vista === "semana" ? "semana" : "dia";
+  const day = parseDayParam(data);
+
+  const from = day;
+  const to = addDays(day, view === "semana" ? 7 : 1);
+  const rows = await listAppointments(tenant.id, from, to);
+
+  const step = view === "semana" ? 7 : 1;
+  const prevParam = toDayParam(addDays(day, -step));
+  const nextParam = toDayParam(addDays(day, step));
+  const dayParam = toDayParam(day);
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(day, i));
+  const rowsByDay = new Map<string, AppointmentRow[]>();
+  for (const row of rows) {
+    const key = toDayParam(row.startsAt);
+    const list = rowsByDay.get(key) ?? [];
+    list.push(row);
+    rowsByDay.set(key, list);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold">Agendamentos</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {view === "dia"
+              ? rows.length === 0
+                ? `Nenhum agendamento em ${formatDayHeading(day)}.`
+                : `${rows.length} ${rows.length === 1 ? "agendamento" : "agendamentos"} em ${formatDayHeading(day)}.`
+              : `${rows.length} ${rows.length === 1 ? "agendamento" : "agendamentos"} nos próximos 7 dias.`}
+          </p>
+        </div>
+        <Link
+          href={`/dashboard/agendamentos/novo?data=${dayParam}`}
+          className="inline-flex h-9 shrink-0 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+        >
+          Novo agendamento
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <Link
+            href={`/dashboard/agendamentos?data=${dayParam}&vista=dia`}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-sm font-medium",
+              view === "dia"
+                ? "bg-brand text-brand-foreground"
+                : "text-gray-500 hover:text-black",
+            )}
+          >
+            Dia
+          </Link>
+          <Link
+            href={`/dashboard/agendamentos?data=${dayParam}&vista=semana`}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-sm font-medium",
+              view === "semana"
+                ? "bg-brand text-brand-foreground"
+                : "text-gray-500 hover:text-black",
+            )}
+          >
+            Semana
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Link
+            href={`/dashboard/agendamentos?data=${prevParam}&vista=${view}`}
+            aria-label={view === "semana" ? "Semana anterior" : "Dia anterior"}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-500 hover:bg-white/5 hover:text-black"
+          >
+            ←
+          </Link>
+          <Link
+            href={`/dashboard/agendamentos?vista=${view}`}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-500 hover:bg-white/5 hover:text-black"
+          >
+            Hoje
+          </Link>
+          <Link
+            href={`/dashboard/agendamentos?data=${nextParam}&vista=${view}`}
+            aria-label={view === "semana" ? "Próxima semana" : "Próximo dia"}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-500 hover:bg-white/5 hover:text-black"
+          >
+            →
+          </Link>
+        </div>
+
+        <p className="text-sm font-medium text-white">
+          {view === "dia"
+            ? capitalizeFirst(formatDayHeading(day))
+            : `${capitalizeFirst(formatDayHeading(day))} — 7 dias`}
+        </p>
+      </div>
+
+      {view === "dia" ? (
+        <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
+          <CardContent className="p-0">
+            {rows.length === 0 ? (
+              <div className="px-4 py-12 text-center">
+                <p className="font-medium">Nenhum agendamento neste dia</p>
+                <p className="mt-1 text-sm text-gray-400">
+                  Crie o primeiro agendamento desta filial para este dia.
+                </p>
+                <Link
+                  href={`/dashboard/agendamentos/novo?data=${dayParam}`}
+                  className="mt-4 inline-flex h-9 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+                >
+                  Criar agendamento
+                </Link>
+              </div>
+            ) : (
+              <AppointmentTable rows={rows} />
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {weekDays.map((weekDay) => {
+            const dayRows = rowsByDay.get(toDayParam(weekDay)) ?? [];
+            return (
+              <Card
+                key={toDayParam(weekDay)}
+                className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20"
+              >
+                <div className="border-b border-white/10 px-4 py-3">
+                  <p className="text-sm font-semibold text-white">
+                    {capitalizeFirst(formatDayHeading(weekDay))}
+                  </p>
+                  <p className="mt-0.5 text-xs text-gray-400">
+                    {dayRows.length === 0
+                      ? "Sem agendamentos"
+                      : `${dayRows.length} ${dayRows.length === 1 ? "agendamento" : "agendamentos"}`}
+                  </p>
+                </div>
+                <CardContent className="p-0">
+                  {dayRows.length > 0 && (
+                    <AppointmentTable rows={dayRows} />
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

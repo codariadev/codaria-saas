@@ -28,7 +28,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Agendamentos", icon: CalendarDays, soon: true },
+  { label: "Agendamentos", href: "/dashboard/agendamentos", icon: CalendarDays},
   { label: "Clientes", href: "/dashboard/clientes", icon: Users },
   { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
   { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
@@ -60,7 +60,6 @@ function SidebarContent({
         </p>
       </div>
 
-      {/* Seletor de filial: alterna o estabelecimento atual. */}
       <div className="border-b border-white/10 px-3 py-3">
         <label
           htmlFor="tenant-switcher"
