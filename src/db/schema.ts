@@ -50,6 +50,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   mustChangePassword: boolean("must_change_password").default(true).notNull(),
   isAdmin: boolean("is_admin").default(false).notNull(),
+  failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until"),
   name: text("name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
