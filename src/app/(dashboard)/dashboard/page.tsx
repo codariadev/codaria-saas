@@ -1,7 +1,14 @@
-import { count, eq } from "drizzle-orm";
-import { CalendarDays, ClipboardList, Users } from "lucide-react";
+import Link from "next/link";
+import { and, count, eq, gte, lt } from "drizzle-orm";
+import { CalendarDays, ClipboardList, Scissors, Users } from "lucide-react";
 import { db } from "@/db";
-import { memberships } from "@/db/schema";
+import {
+  appointments,
+  clients,
+  memberships,
+  professionals,
+  services,
+} from "@/db/schema";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import {
   Card,
@@ -11,45 +18,111 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const MODULES = [
-  {
-    title: "Agendamentos",
-    description:
-      "Ainda não há agendamentos — o módulo de agenda chega no próximo marco.",
-    icon: CalendarDays,
-  },
-  {
-    title: "Clientes",
-    description:
-      "Nenhum cliente cadastrado — o cadastro de clientes chega no próximo marco.",
-    icon: Users,
-  },
-  {
-    title: "Serviços",
-    description:
-      "Nenhum serviço cadastrado — o catálogo de serviços chega no próximo marco.",
-    icon: ClipboardList,
-  },
-];
-
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   const tenant = await getCurrentTenant();
 
-  // Contagem real: quantos vínculos (usuários) tem este estabelecimento.
-  // Sem tenant vinculado, não há equipe para contar.
+  // Contagens reais, sempre filtradas pelo estabelecimento atual. Sem
+  // tenant vinculado, não há nada para contar.
   let teamCount: number | null = null;
+  let servicesCount = 0;
+  let professionalsCount = 0;
+  let clientsCount = 0;
+  let todayAppointments = 0;
+
   if (tenant) {
-    const [row] = await db
+    const [team] = await db
       .select({ value: count() })
       .from(memberships)
       .where(eq(memberships.tenantId, tenant.id));
-    teamCount = row?.value ?? 0;
+    teamCount = team?.value ?? 0;
+
+    const [svc] = await db
+      .select({ value: count() })
+      .from(services)
+      .where(eq(services.tenantId, tenant.id));
+    servicesCount = svc?.value ?? 0;
+
+    const [pro] = await db
+      .select({ value: count() })
+      .from(professionals)
+      .where(eq(professionals.tenantId, tenant.id));
+    professionalsCount = pro?.value ?? 0;
+
+    const [cli] = await db
+      .select({ value: count() })
+      .from(clients)
+      .where(eq(clients.tenantId, tenant.id));
+    clientsCount = cli?.value ?? 0;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const [apt] = await db
+      .select({ value: count() })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.tenantId, tenant.id),
+          eq(appointments.status, "scheduled"),
+          gte(appointments.startsAt, today),
+          lt(appointments.startsAt, tomorrow),
+        ),
+      );
+    todayAppointments = apt?.value ?? 0;
   }
 
   const memberSince = user?.createdAt
     ? user.createdAt.toLocaleDateString("pt-BR")
     : "—";
+
+  const modules = [
+    {
+      title: "Agendamentos de hoje",
+      description:
+        todayAppointments === 0
+          ? "Nenhum agendamento para hoje — a tela de agendamento chega no próximo marco."
+          : `${todayAppointments} ${todayAppointments === 1 ? "agendamento" : "agendamentos"} para hoje.`,
+      icon: CalendarDays,
+      href: null as string | null,
+      soon: true,
+      count: todayAppointments,
+    },
+    {
+      title: "Clientes",
+      description:
+        clientsCount === 0
+          ? "Nenhum cliente cadastrado — cadastre o primeiro."
+          : `${clientsCount} ${clientsCount === 1 ? "cliente" : "clientes"} cadastrados.`,
+      icon: Users,
+      href: "/dashboard/clientes",
+      soon: false,
+      count: clientsCount,
+    },
+    {
+      title: "Profissionais",
+      description:
+        professionalsCount === 0
+          ? "Nenhum profissional cadastrado — cadastre o primeiro."
+          : `${professionalsCount} ${professionalsCount === 1 ? "profissional" : "profissionais"} cadastrados.`,
+      icon: Scissors,
+      href: "/dashboard/profissionais",
+      soon: false,
+      count: professionalsCount,
+    },
+    {
+      title: "Serviços",
+      description:
+        servicesCount === 0
+          ? "Nenhum serviço cadastrado — cadastre o primeiro."
+          : `${servicesCount} ${servicesCount === 1 ? "serviço" : "serviços"} cadastrados.`,
+      icon: ClipboardList,
+      href: "/dashboard/servicos",
+      soon: false,
+      count: servicesCount,
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -83,8 +156,7 @@ export default async function DashboardPage() {
               <>
                 <p className="text-lg font-semibold">Nenhum vínculo</p>
                 <p className="mt-1 text-xs text-gray-400">
-                  O cadastro de estabelecimento ainda não existe — é o próximo
-                  passo antes dos módulos de negócio.
+                  Crie seu primeiro estabelecimento no onboarding.
                 </p>
               </>
             )}
@@ -136,23 +208,25 @@ export default async function DashboardPage() {
       <div>
         <h3 className="text-lg font-semibold">Módulos</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Os módulos de negócio ainda estão em construção. Nada aqui mostra
-          número inventado — cada um aparece quando existir de verdade.
+          Números reais do estabelecimento atual — nada aqui é inventado.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {MODULES.map((module) => {
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {modules.map((module) => {
             const Icon = module.icon;
-            return (
-              <Card
-                key={module.title}
-                className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20"
-              >
+            const card = (
+              <Card className="h-full border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <Icon className="size-5 text-gray-400" />
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-300">
-                      Em breve
-                    </span>
+                    {module.soon ? (
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-300">
+                        Em breve
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
+                        {module.count}
+                      </span>
+                    )}
                   </div>
                   <CardTitle className="mt-2">{module.title}</CardTitle>
                 </CardHeader>
@@ -162,6 +236,16 @@ export default async function DashboardPage() {
                   </CardDescription>
                 </CardContent>
               </Card>
+            );
+
+            if (!module.href) {
+              return <div key={module.title}>{card}</div>;
+            }
+
+            return (
+              <Link key={module.title} href={module.href} className="block">
+                {card}
+              </Link>
             );
           })}
         </div>

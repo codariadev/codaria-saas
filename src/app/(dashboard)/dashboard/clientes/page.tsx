@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { clients } from "@/db/schema";
+import { requireCurrentTenant } from "@/lib/auth";
+import { Card, CardContent } from "@/components/ui/card";
+import DeleteButton from "@/components/delete-button";
+import { deleteClientAction } from "./actions";
+
+export default async function ClientsPage() {
+  const tenant = await requireCurrentTenant();
+  const rows = await db
+    .select()
+    .from(clients)
+    .where(eq(clients.tenantId, tenant.id))
+    .orderBy(asc(clients.name));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold">Clientes</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {rows.length === 0
+              ? "Nenhum cliente cadastrado ainda."
+              : `${rows.length} ${rows.length === 1 ? "cliente" : "clientes"} em ${tenant.name}.`}
+          </p>
+        </div>
+        <Link
+          href="/dashboard/clientes/novo"
+          className="inline-flex h-9 shrink-0 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+        >
+          Novo cliente
+        </Link>
+      </div>
+
+      <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
+        <CardContent className="p-0">
+          {rows.length === 0 ? (
+            <div className="px-4 py-12 text-center">
+              <p className="font-medium">Nenhum cliente por aqui ainda</p>
+              <p className="mt-1 text-sm text-gray-400">
+                Cadastre o primeiro cliente para agendar horários para ele.
+              </p>
+              <Link
+                href="/dashboard/clientes/novo"
+                className="mt-4 inline-flex h-9 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+              >
+                Cadastrar primeiro cliente
+              </Link>
+            </div>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
+                  <th className="px-4 py-3 font-medium">Nome</th>
+                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
+                    Telefone
+                  </th>
+                  <th className="hidden px-4 py-3 font-medium md:table-cell">
+                    E-mail
+                  </th>
+                  <th className="px-4 py-3 text-right font-medium">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((client) => (
+                  <tr
+                    key={client.id}
+                    className="border-b border-white/10 last:border-0"
+                  >
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-white">{client.name}</p>
+                      {client.notes && (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-gray-400">
+                          {client.notes}
+                        </p>
+                      )}
+                      <p className="mt-0.5 text-xs text-gray-400 sm:hidden">
+                        {client.phone ?? "Sem telefone"}
+                      </p>
+                    </td>
+                    <td className="hidden px-4 py-3 text-gray-300 sm:table-cell">
+                      {client.phone ?? "—"}
+                    </td>
+                    <td className="hidden px-4 py-3 text-gray-300 md:table-cell">
+                      {client.email ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link
+                          href={`/dashboard/clientes/${client.id}/editar`}
+                          className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                        >
+                          Editar
+                        </Link>
+                        <DeleteButton
+                          id={client.id}
+                          label="o cliente"
+                          action={deleteClientAction}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

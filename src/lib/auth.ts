@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { memberships, tenants, users } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   PENDING_EMAIL_COOKIE,
   SESSION_COOKIE,
@@ -122,6 +123,17 @@ export async function getCurrentTenant() {
     ? userTenants.find((t) => t.tenant.id === payload.tenantId)
     : undefined;
   return (current ?? userTenants[0]).tenant;
+}
+
+/**
+ * O estabelecimento atual, ou redireciona para o onboarding quando o
+ * usuário não tem nenhum vínculo. Atalho usado pelas páginas e actions
+ * de CRUD — nada de negócio funciona sem tenant.
+ */
+export async function requireCurrentTenant() {
+  const tenant = await getCurrentTenant();
+  if (!tenant) redirect("/onboarding");
+  return tenant;
 }
 
 /**

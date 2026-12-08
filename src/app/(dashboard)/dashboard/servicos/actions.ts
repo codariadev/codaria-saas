@@ -1,0 +1,97 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/db";
+import { services } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { requireCurrentTenant } from "@/lib/auth";
+import { parsePriceToCents } from "@/lib/money";
+
+export type ServiceFormState = { error?: string } | null;
+
+function readFields(formData: FormData) {
+  return {
+    name: String(formData.get("name") ?? "").trim(),
+    description: String(formData.get("description") ?? "").trim() || null,
+    price: parsePriceToCents(String(formData.get("price") ?? "")),
+    duration: Number(String(formData.get("duration") ?? "")),
+    active: formData.get("active") === "on",
+  };
+}
+
+function validate(fields: ReturnType<typeof readFields>): string | null {
+  if (fields.name.length < 2) return "Informe o nome do serviço.";
+  if (fields.price === null) return "Informe um preço válido, ex.: 49,90.";
+  if (!Number.isInteger(fields.duration) || fields.duration <= 0) {
+    return "A duração precisa ser maior que zero (em minutos).";
+  }
+  return null;
+}
+
+export async function createServiceAction(
+  _prevState: ServiceFormState,
+  formData: FormData,
+): Promise<ServiceFormState> {
+  const tenant = await requireCurrentTenant();
+  const fields = readFields(formData);
+
+  const error = validate(fields);
+  if (error) return { error };
+
+  await db.insert(services).values({
+    tenantId: tenant.id,
+    name: fields.name,
+    description: fields.description,
+    priceCents: fields.price as number,
+    durationMinutes: fields.duration,
+    active: fields.active,
+  });
+
+  redirect("/dashboard/servicos");
+}
+
+export async function updateServiceAction(
+  _prevState: ServiceFormState,
+  formData: FormData,
+): Promise<ServiceFormState> {
+  const tenant = await requireCurrentTenant();
+  const id = String(formData.get("id") ?? "");
+
+  // Confere que o serviço existe E pertence a este estabelecimento — o id
+  // vem do formulário, nunca confie nele sem checar o tenant.
+  const [existing] = await db
+    .select()
+    .from(services)
+    .where(and(eq(services.id, id), eq(services.tenantId, tenant.id)));
+  if (!existing) return { error: "Serviço não encontrado." };
+
+  const fields = readFields(formData);
+  const error = validate(fields);
+  if (error) return { error };
+
+  await db
+    .update(services)
+    .set({
+      name: fields.name,
+      description: fields.description,
+      priceCents: fields.price as number,
+      durationMinutes: fields.duration,
+      active: fields.active,
+      updatedAt: new Date(),
+    })
+    .where(eq(services.id, id));
+
+  redirect("/dashboard/servicos");
+}
+
+export async function deleteServiceAction(formData: FormData) {
+  const tenant = await requireCurrentTenant();
+  const id = String(formData.get("id") ?? "");
+
+  await db
+    .delete(services)
+    .where(and(eq(services.id, id), eq(services.tenantId, tenant.id)));
+
+  revalidatePath("/dashboard/servicos");
+}
