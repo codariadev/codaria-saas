@@ -42,9 +42,16 @@ function verify(token: string): string | null {
 
 export type SessionPayload = {
   userId: string;
-  // O tenant viaja na sessão para não precisar buscar o usuário no banco a
-  // cada requisição só para saber o estabelecimento. Pode ser null: usuários
-  // criados antes do multi-tenant ainda não têm vínculo.
+  // O tenant *atual* viaja na sessão para não precisar buscar os vínculos
+  // no banco a cada requisição só para saber o estabelecimento. É o tenant
+  // selecionado no seletor da sidebar — um dos memberships do usuário.
+  // Pode ser null: usuários sem nenhum estabelecimento ainda.
+  // Compatibilidade: o formato do token não mudou (`userId.tenantId.exp`),
+  // então sessões criadas antes do marco 2 continuam válidas — o tenant
+  // que elas carregam era o único vínculo do usuário, e continua sendo um
+  // vínculo válido. Se o tenant da sessão deixar de ser um vínculo do
+  // usuário, `getCurrentTenant()` resolve o primeiro vínculo e a troca de
+  // filial reemite o cookie.
   tenantId: string | null;
   exp: number;
 };
@@ -56,8 +63,11 @@ export function encodeSessionToken(
 ) {
   const exp = Math.floor(Date.now() / 1000) + maxAgeSeconds;
 
-  // Formato com tenant: `<userId>.<tenantId>.<exp>`.
+  // Formato com tenant atual: `<userId>.<tenantId>.<exp>`.
   // Sem tenant: `<userId>.<exp>` (igual ao formato antigo).
+  // O formato é o mesmo desde o marco 1 — o que mudou é o significado:
+  // `tenantId` agora é o tenant *selecionado* (um dos memberships), não
+  // "o" tenant do usuário.
   const value = tenantId ? `${userId}.${tenantId}.${exp}` : `${userId}.${exp}`;
   return sign(value);
 }

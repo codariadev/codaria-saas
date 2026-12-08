@@ -3,6 +3,7 @@
 import {
   createSession,
   getUserByEmail,
+  getUserTenants,
   setPendingEmail,
   verifyPassword,
 } from "@/lib/auth";
@@ -19,6 +20,10 @@ export async function loginAction(email: string, password: string) {
     return { redirect: "/change-password" };
   }
 
-  await createSession(user.id, user.tenantId ?? null);
+  // Primeiro vínculo vira o tenant atual da sessão. Quem ainda não tem
+  // estabelecimento entra com tenant null e o layout do dashboard manda
+  // para o onboarding.
+  const userTenants = await getUserTenants(user.id);
+  await createSession(user.id, userTenants[0]?.tenant.id ?? null);
   return { redirect: "/dashboard" };
 }

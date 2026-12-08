@@ -9,6 +9,7 @@ import {
   getCurrentUser,
   getPendingEmail,
   getUserByEmail,
+  getUserTenants,
   hashPassword,
   verifyPassword,
 } from "@/lib/auth";
@@ -75,6 +76,7 @@ export async function changePasswordAction(
     .where(eq(users.id, user.id));
 
   await clearPendingEmail();
-  await createSession(user.id, user.tenantId ?? null);
+  const userTenants = await getUserTenants(user.id);
+  await createSession(user.id, userTenants[0]?.tenant.id ?? null);
   return { success: true };
 }

@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { db } from "@/db";
-import { tenants, users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { memberships, tenants, users } from "@/db/schema";
+import { and, asc, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import {
   PENDING_EMAIL_COOKIE,
@@ -35,12 +35,7 @@ export async function getUserById(id: string) {
   return user ?? null;
 }
 
-export async function createUser(
-  email: string,
-  password: string,
-  name?: string,
-  tenantId?: string,
-) {
+export async function createUser(email: string, password: string, name?: string) {
   const passwordHash = await hashPassword(password);
   const [user] = await db
     .insert(users)
@@ -48,7 +43,6 @@ export async function createUser(
       email: email.toLowerCase(),
       passwordHash,
       name,
-      tenantId: tenantId ?? null,
       mustChangePassword: true,
     })
     .returning();
@@ -83,14 +77,88 @@ export async function getCurrentUser() {
   return getUserById(userId);
 }
 
+export type UserTenant = {
+  tenant: typeof tenants.$inferSelect;
+  role: string;
+  joinedAt: Date;
+};
+
+/**
+ * Todos os estabelecimentos (filiais) que o usuário pode acessar, com o
+ * papel dele em cada um, em ordem de vínculo (o mais antigo primeiro).
+ */
+export async function getUserTenants(userId: string): Promise<UserTenant[]> {
+  const rows = await db
+    .select({
+      tenant: tenants,
+      role: memberships.role,
+      joinedAt: memberships.createdAt,
+    })
+    .from(memberships)
+    .innerJoin(tenants, eq(memberships.tenantId, tenants.id))
+    .where(eq(memberships.userId, userId))
+    .orderBy(asc(memberships.createdAt));
+  return rows;
+}
+
+/**
+ * O estabelecimento atual do usuário — o tenant selecionado na sessão.
+ *
+ * A sessão guarda só uma preferência (o tenant selecionado). A verdade
+ * está nos vínculos: se o tenant da sessão não for mais um vínculo do
+ * usuário (ex.: sessão antiga, vínculo removido), resolve o primeiro
+ * vínculo. Se não há vínculo nenhum, retorna null e o layout do dashboard
+ * manda o usuário para o onboarding.
+ */
 export async function getCurrentTenant() {
   const user = await getCurrentUser();
-  if (!user?.tenantId) return null;
-  const [tenant] = await db
-    .select()
-    .from(tenants)
-    .where(eq(tenants.id, user.tenantId));
-  return tenant ?? null;
+  if (!user) return null;
+
+  const userTenants = await getUserTenants(user.id);
+  if (userTenants.length === 0) return null;
+
+  const payload = await getSessionPayload();
+  const current = payload?.tenantId
+    ? userTenants.find((t) => t.tenant.id === payload.tenantId)
+    : undefined;
+  return (current ?? userTenants[0]).tenant;
+}
+
+/**
+ * O papel do usuário no estabelecimento atual ("owner" ou "member").
+ */
+export async function getCurrentTenantRole(): Promise<string | null> {
+  const user = await getCurrentUser();
+  const tenant = await getCurrentTenant();
+  if (!user || !tenant) return null;
+
+  const [row] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.userId, user.id),
+        eq(memberships.tenantId, tenant.id),
+      ),
+    );
+  return row?.role ?? null;
+}
+
+/**
+ * Troca o estabelecimento atual: confere que o tenant é um vínculo do
+ * usuário, reemite o cookie de sessão com o novo tenant e retorna true.
+ * Retorna false quando o usuário não tem vínculo com esse tenant.
+ */
+export async function switchTenant(tenantId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+
+  const userTenants = await getUserTenants(user.id);
+  const target = userTenants.find((t) => t.tenant.id === tenantId);
+  if (!target) return false;
+
+  await createSession(user.id, target.tenant.id);
+  return true;
 }
 
 export async function destroySession() {

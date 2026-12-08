@@ -1,7 +1,7 @@
 import { count, eq } from "drizzle-orm";
 import { CalendarDays, ClipboardList, Users } from "lucide-react";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { memberships } from "@/db/schema";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import {
   Card,
@@ -36,14 +36,14 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   const tenant = await getCurrentTenant();
 
-  // Contagem real: quantos usuários pertencem a este estabelecimento.
+  // Contagem real: quantos vínculos (usuários) tem este estabelecimento.
   // Sem tenant vinculado, não há equipe para contar.
   let teamCount: number | null = null;
   if (tenant) {
     const [row] = await db
       .select({ value: count() })
-      .from(users)
-      .where(eq(users.tenantId, tenant.id));
+      .from(memberships)
+      .where(eq(memberships.tenantId, tenant.id));
     teamCount = row?.value ?? 0;
   }
 

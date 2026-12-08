@@ -5,17 +5,20 @@ import { createUser } from "@/lib/auth";
  * comando — nunca deixe e-mail/senha fixos no código.
  *
  * Uso:
- *   pnpm create-user <email> <senha> [nome] [tenantId]
+ *   pnpm create-user <email> <senha> [nome]
+ *
+ * O usuário nasce sem estabelecimento: depois do primeiro login, o
+ * onboarding pede para criar a primeira filial.
  */
 async function main() {
-  const [email, password, name, tenantId] = process.argv.slice(2);
+  const [email, password, name] = process.argv.slice(2);
 
   if (!email || !password) {
-    console.error("Uso: pnpm create-user <email> <senha> [nome] [tenantId]");
+    console.error("Uso: pnpm create-user <email> <senha> [nome]");
     process.exit(1);
   }
 
-  const user = await createUser(email, password, name, tenantId);
+  const user = await createUser(email, password, name);
   console.log("Usuário criado:", user.id, user.email);
   process.exit(0);
 }
