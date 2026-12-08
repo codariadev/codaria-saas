@@ -156,11 +156,7 @@ export async function getCurrentTenantRole(): Promise<string | null> {
   return row?.role ?? null;
 }
 
-/**
- * Troca o estabelecimento atual: confere que o tenant é um vínculo do
- * usuário, reemite o cookie de sessão com o novo tenant e retorna true.
- * Retorna false quando o usuário não tem vínculo com esse tenant.
- */
+
 export async function switchTenant(tenantId: string): Promise<boolean> {
   const user = await getCurrentUser();
   if (!user) return false;

@@ -13,17 +13,26 @@ export type ProfessionalInitial = {
   active: boolean;
 };
 
+export type ProfessionalBranch = {
+  id: string;
+  name: string;
+  branchLabel: string;
+};
+
 const inputClass =
   "border-white/20 bg-white/5 text-white placeholder:text-gray-500";
 const labelClass = "text-gray-300";
 
-/** Formulário de profissional, usado para criar e para editar. */
 export default function ProfessionalForm({
   initial,
+  branches,
+  selectedTenantIds,
   action,
   submitLabel,
 }: {
   initial?: ProfessionalInitial | null;
+  branches: ProfessionalBranch[];
+  selectedTenantIds: string[];
   action: (
     prevState: ProfessionalFormState,
     formData: FormData,
@@ -71,12 +80,45 @@ export default function ProfessionalForm({
         />
       </div>
 
+      {branches.length > 1 ? (
+        <div className="space-y-2">
+          <Label className={labelClass}>Filiais onde atende</Label>
+          <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+            {branches.map((branch) => (
+              <label
+                key={branch.id}
+                className="flex cursor-pointer items-center gap-2 text-sm text-gray-300"
+              >
+                <input
+                  type="checkbox"
+                  name="tenantIds"
+                  value={branch.id}
+                  defaultChecked={selectedTenantIds.includes(branch.id)}
+                  className="size-4 accent-brand"
+                />
+                {branch.name} — {branch.branchLabel}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400">
+            O profissional só aparece nas filiais marcadas aqui.
+          </p>
+        </div>
+      ) : (
+        <>
+          {selectedTenantIds.map((id) => (
+            <input key={id} type="hidden" name="tenantIds" value={id} />
+          ))}
+          <p className="text-xs text-gray-400">Atende nesta filial.</p>
+        </>
+      )}
+
       <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
         <input
           type="checkbox"
           name="active"
           defaultChecked={initial?.active ?? true}
-          className="size-4 accent-[#a78bfa]"
+          className="size-4 accent-brand"
         />
         Profissional ativo (aparece no agendamento)
       </label>

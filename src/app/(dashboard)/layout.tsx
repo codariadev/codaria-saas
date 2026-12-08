@@ -24,8 +24,6 @@ export default async function DashboardLayout({
     redirect("/change-password");
   }
 
-  // Sem nenhum vínculo, o usuário precisa criar a primeira filial antes
-  // de entrar no dashboard.
   const userTenants = await getUserTenants(user.id);
   if (userTenants.length === 0) {
     redirect("/onboarding");
@@ -52,12 +50,16 @@ export default async function DashboardLayout({
     <DashboardShell
       userName={user.name}
       userEmail={user.email}
-      tenantName={tenant?.name ?? null}
+      tenantName={
+        tenant ? `${tenant.name} - ${tenant.branchLabel}` : null
+      }
       tenants={userTenants.map((t) => ({
         id: t.tenant.id,
         name: t.tenant.name,
+        branchLabel: t.tenant.branchLabel,
         role: t.role,
       }))}
+      
       currentTenantId={tenant?.id ?? userTenants[0].tenant.id}
       logoutButton={logoutButton}
     >

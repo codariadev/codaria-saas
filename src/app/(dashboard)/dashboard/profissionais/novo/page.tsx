@@ -2,8 +2,18 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ProfessionalForm from "../form";
 import { createProfessionalAction } from "../actions";
+import { getCurrentUser, getUserTenants, requireCurrentTenant } from "@/lib/auth";
 
-export default function NewProfessionalPage() {
+export default async function NewProfessionalPage() {
+  const tenant = await requireCurrentTenant();
+  const user = await getCurrentUser();
+  const userTenants = user ? await getUserTenants(user.id) : [];
+  const branches = userTenants.map((t) => ({
+    id: t.tenant.id,
+    name: t.tenant.name,
+    branchLabel: t.tenant.branchLabel,
+  }));
+
   return (
     <div className="space-y-6">
       <div>
@@ -25,6 +35,8 @@ export default function NewProfessionalPage() {
         </CardHeader>
         <CardContent>
           <ProfessionalForm
+            branches={branches}
+            selectedTenantIds={[tenant.id]}
             action={createProfessionalAction}
             submitLabel="Criar profissional"
           />

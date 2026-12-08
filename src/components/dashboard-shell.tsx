@@ -45,7 +45,7 @@ function SidebarContent({
   onNavigate,
 }: {
   tenantName: string | null;
-  tenants: { id: string; name: string; role: string }[];
+  tenants: { id: string; name: string; branchLabel: string; role: string }[];
   currentTenantId: string;
   onNavigate?: () => void;
 }) {
@@ -76,7 +76,7 @@ function SidebarContent({
         >
           {tenants.map((tenant) => (
             <option key={tenant.id} value={tenant.id}>
-              {tenant.name}
+              {tenant.name} — {tenant.branchLabel}
               {tenant.role === "owner" ? " (dono)" : ""}
             </option>
           ))}
@@ -150,7 +150,7 @@ export default function DashboardShell({
   userName: string | null;
   userEmail: string;
   tenantName: string | null;
-  tenants: { id: string; name: string; role: string }[];
+  tenants: { id: string; name: string; branchLabel: string; role: string }[];
   currentTenantId: string;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
@@ -160,7 +160,6 @@ export default function DashboardShell({
 
   return (
     <div className="min-h-screen">
-      {/* Sidebar fixa no desktop */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-surface md:block">
         <SidebarContent
           tenantName={tenantName}
@@ -169,7 +168,6 @@ export default function DashboardShell({
         />
       </aside>
 
-      {/* Sidebar deslizante no mobile */}
       {menuOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div

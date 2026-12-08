@@ -9,18 +9,11 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-/**
- * Um tenant é um estabelecimento (barbearia ou salão). O nome do negócio é
- * o mesmo para todas as filiais: cada filial é um tenant próprio, e o
- * vínculo entre o dono e cada filial vive na tabela `memberships`.
- *
- * Decisão (marco 2, 2026-12-07): um dono pode ter várias filiais com o
- * mesmo nome. Por isso o vínculo usuário ↔ tenant não é mais uma coluna
- * em `users`, e sim a tabela `memberships` — ver `docs/multi-tenant.md`.
- */
+
 export const tenants = pgTable("tenants", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
+  branchLabel: text("branch_label").notNull().default("Matriz"),
   slug: text("slug").notNull().unique(),
   phone: text("phone"),
   address: text("address"),
@@ -28,14 +21,7 @@ export const tenants = pgTable("tenants", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-/**
- * Vínculo entre um usuário e um estabelecimento.
- *
- * - `role`: "owner" (dono — criou a filial ou foi promovido) ou "member"
- *   (funcionário com acesso ao estabelecimento).
- * - Um usuário pode ter vários vínculos (um por filial); um tenant pode
- *   ter vários usuários. O par (user_id, tenant_id) é único.
- */
+
 export const memberships = pgTable(
   "memberships",
   {
@@ -65,11 +51,7 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-/**
- * Serviço oferecido por um estabelecimento (ex.: corte, barba, coloração).
- * O preço é guardado em centavos (integer) para evitar erro de ponto
- * flutuante — R$ 49,90 vira 4990.
- */
+
 export const services = pgTable(
   "services",
   {
@@ -86,6 +68,21 @@ export const services = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [index("services_tenant_id_idx").on(t.tenantId)],
+);
+
+export const professionalTenants = pgTable(
+  "professional_tenants",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    professionalId: uuid("professional_id").notNull().references(() => professionals.id, { onDelete: "cascade" }),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    createAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("professional_tenants_unique").on(t.professionalId, t.tenantId),
+    index("professional_tenants_professional_id_idx").on(t.professionalId),
+    index("professional_tenants_tenant_id_idx").on(t.tenantId),
+  ],
 );
 
 export const professionals = pgTable(
@@ -123,12 +120,7 @@ export const clients = pgTable(
 
 export type AppointmentStatus = "scheduled" | "completed" | "cancelled";
 
-/**
- * Agendamento. `status` é "scheduled" (agendado), "completed" (concluído)
- * ou "cancelled" (cancelado). A validação de conflito de horário (um
- * profissional não pode ter dois agendamentos no mesmo horário) vive na
- * camada de agendamento — ver marco 3.
- */
+
 export const appointments = pgTable(
   "appointments",
   {

@@ -1,19 +1,13 @@
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { professionals } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
+import { listVisibleProfessionals } from "@/lib/professionals";
 import { Card, CardContent } from "@/components/ui/card";
 import DeleteButton from "@/components/delete-button";
 import { deleteProfessionalAction } from "./actions";
 
 export default async function ProfessionalsPage() {
   const tenant = await requireCurrentTenant();
-  const rows = await db
-    .select()
-    .from(professionals)
-    .where(eq(professionals.tenantId, tenant.id))
-    .orderBy(asc(professionals.name));
+  const rows = await listVisibleProfessionals(tenant.id);
 
   return (
     <div className="space-y-6">
@@ -23,7 +17,7 @@ export default async function ProfessionalsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             {rows.length === 0
               ? "Nenhum profissional cadastrado ainda."
-              : `${rows.length} ${rows.length === 1 ? "profissional" : "profissionais"} em ${tenant.name}.`}
+              : `${rows.length} ${rows.length === 1 ? "profissional" : "profissionais"} em ${tenant.name} — ${tenant.branchLabel}.`}
           </p>
         </div>
         <Link

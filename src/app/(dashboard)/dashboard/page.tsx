@@ -6,9 +6,9 @@ import {
   appointments,
   clients,
   memberships,
-  professionals,
   services,
 } from "@/db/schema";
+import { countVisibleProfessionals } from "@/lib/professionals";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import {
   Card,
@@ -22,8 +22,6 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   const tenant = await getCurrentTenant();
 
-  // Contagens reais, sempre filtradas pelo estabelecimento atual. Sem
-  // tenant vinculado, não há nada para contar.
   let teamCount: number | null = null;
   let servicesCount = 0;
   let professionalsCount = 0;
@@ -35,7 +33,7 @@ export default async function DashboardPage() {
       .select({ value: count() })
       .from(memberships)
       .where(eq(memberships.tenantId, tenant.id));
-    teamCount = team?.value ?? 0;
+    const usersCount = team?.value ?? 0;
 
     const [svc] = await db
       .select({ value: count() })
@@ -43,11 +41,8 @@ export default async function DashboardPage() {
       .where(eq(services.tenantId, tenant.id));
     servicesCount = svc?.value ?? 0;
 
-    const [pro] = await db
-      .select({ value: count() })
-      .from(professionals)
-      .where(eq(professionals.tenantId, tenant.id));
-    professionalsCount = pro?.value ?? 0;
+    professionalsCount = await countVisibleProfessionals(tenant.id);
+    teamCount = usersCount + professionalsCount;
 
     const [cli] = await db
       .select({ value: count() })
@@ -132,7 +127,7 @@ export default async function DashboardPage() {
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {tenant
-            ? `Você está no estabelecimento ${tenant.name}.`
+            ? `Você está no estabelecimento ${tenant.name} - ${tenant.branchLabel}.`
             : "Você ainda não está vinculado a nenhum estabelecimento."}
         </p>
       </div>
@@ -148,6 +143,9 @@ export default async function DashboardPage() {
             {tenant ? (
               <>
                 <p className="text-2xl font-semibold">{tenant.name}</p>
+                <p className="mt-1 text-sm text-gray-300">
+                  {tenant.branchLabel}
+                </p>
                 <p className="mt-1 text-xs text-gray-400">
                   Criado em {tenant.createdAt.toLocaleDateString("pt-BR")}
                 </p>
@@ -183,7 +181,7 @@ export default async function DashboardPage() {
                   {teamCount} {teamCount === 1 ? "pessoa" : "pessoas"}
                 </p>
                 <p className="mt-1 text-xs text-gray-400">
-                  Usuários deste estabelecimento.
+                  Usuários e profissionais deste estabelecimento.
                 </p>
               </>
             )}

@@ -9,11 +9,6 @@ import {
 } from "@/components/ui/card";
 import OnboardingForm from "./form";
 
-/**
- * Onboarding de estabelecimento. Quem entra no dashboard sem nenhum
- * vínculo cai aqui para criar a primeira filial; quem já tem filiais usa
- * o mesmo fluxo (link "Nova filial" na sidebar) para criar outra.
- */
 export default async function OnboardingPage() {
   const user = await getCurrentUser();
 
@@ -27,6 +22,7 @@ export default async function OnboardingPage() {
 
   const userTenants = await getUserTenants(user.id);
   const isFirst = userTenants.length === 0;
+  const businessName = isFirst ? null : userTenants[0].tenant.name;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -42,7 +38,7 @@ export default async function OnboardingPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <OnboardingForm isFirst={isFirst} />
+          <OnboardingForm isFirst={isFirst} businessName={businessName} />
         </CardContent>
       </Card>
     </div>

@@ -8,21 +8,45 @@ import { createTenantAction } from "./actions";
 import { slugify } from "@/lib/slug";
 
 /**
- * Formulário de criação de estabelecimento. O slug é preenchido
- * automaticamente a partir do nome, mas pode ser editado — depois que o
- * usuário mexe no slug, ele para de acompanhar o nome.
+ * Formulário de criação de estabelecimento. O nome é o do negócio — o
+ * mesmo para todas as filiais — e o que diferencia uma filial da outra é
+ * a identificação da filial ("Matriz", "Centro"...). O slug é preenchido
+ * automaticamente a partir de nome + filial, mas pode ser editado —
+ * depois que o usuário mexe no slug, ele para de acompanhar os campos.
+ *
+ * Ao criar outra filial, o nome do negócio aparece só como texto (não é
+ * um campo) e vai no formulário por um input escondido — o `readOnly` no
+ * Input do projeto não travava o campo de verdade.
  */
-export default function OnboardingForm({ isFirst }: { isFirst: boolean }) {
+export default function OnboardingForm({
+  isFirst,
+  businessName,
+}: {
+  isFirst: boolean;
+  businessName?: string | null;
+}) {
   const [state, action, pending] = useActionState(createTenantAction, null);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
+  const [name, setName] = useState(businessName ?? "");
+  const [branchLabel, setBranchLabel] = useState("Matriz");
+  const [slug, setSlug] = useState(() =>
+    businessName ? slugify(`${businessName} Matriz`) : "",
+  );
   const [slugTouched, setSlugTouched] = useState(false);
+
+  function updateSlug(nextName: string, nextLabel: string) {
+    if (!slugTouched) {
+      setSlug(slugify(`${nextName} ${nextLabel}`.trim()));
+    }
+  }
 
   function handleNameChange(value: string) {
     setName(value);
-    if (!slugTouched) {
-      setSlug(slugify(value));
-    }
+    updateSlug(value, branchLabel);
+  }
+
+  function handleLabelChange(value: string) {
+    setBranchLabel(value);
+    updateSlug(name, value);
   }
 
   return (
@@ -37,18 +61,49 @@ export default function OnboardingForm({ isFirst }: { isFirst: boolean }) {
         <Label htmlFor="name" className="text-gray-300">
           Nome do estabelecimento
         </Label>
+        {isFirst ? (
+          <Input
+            id="name"
+            name="name"
+            required
+            minLength={2}
+            placeholder="Ex.: Barbearia do Zé"
+            value={name}
+            onChange={(e) => handleNameChange(e.target.value)}
+            className="border-white/20 bg-white/5 text-white placeholder:text-gray-500"
+          />
+        ) : (
+          <>
+            <p className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-gray-300">
+              {name}
+            </p>
+            <input type="hidden" name="name" value={name} />
+          </>
+        )}
+        <p className="text-xs text-gray-400">
+          {isFirst
+            ? "O nome do negócio — o mesmo para todas as filiais."
+            : "O nome do negócio é o mesmo em todas as filiais — não dá para mudar aqui."}
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="branchLabel" className="text-gray-300">
+          Identificação da filial
+        </Label>
         <Input
-          id="name"
-          name="name"
+          id="branchLabel"
+          name="branchLabel"
           required
           minLength={2}
-          placeholder="Ex.: Barbearia do Zé"
-          value={name}
-          onChange={(e) => handleNameChange(e.target.value)}
+          placeholder="Ex.: Matriz, Centro, Trindade"
+          value={branchLabel}
+          onChange={(e) => handleLabelChange(e.target.value)}
           className="border-white/20 bg-white/5 text-white placeholder:text-gray-500"
         />
         <p className="text-xs text-gray-400">
-          O nome do negócio — o mesmo para todas as filiais.
+          É o que diferencia uma filial da outra. A primeira costuma ser a
+          Matriz.
         </p>
       </div>
 
@@ -60,7 +115,7 @@ export default function OnboardingForm({ isFirst }: { isFirst: boolean }) {
           id="slug"
           name="slug"
           required
-          placeholder="barbearia-do-ze"
+          placeholder="barbearia-do-ze-matriz"
           value={slug}
           onChange={(e) => {
             setSlugTouched(true);
@@ -69,8 +124,8 @@ export default function OnboardingForm({ isFirst }: { isFirst: boolean }) {
           className="border-white/20 bg-white/5 text-white placeholder:text-gray-500"
         />
         <p className="text-xs text-gray-400">
-          Identificador único desta filial. Letras minúsculas, números e
-          hífens.
+          Gerado a partir do nome + filial. Identificador único desta
+          filial. Letras minúsculas, números e hífens.
         </p>
       </div>
 
