@@ -2,15 +2,17 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { toggleCommissionAction } from "../financeiro/actions";
+import { updateCommissionSettingsAction } from "../financeiro/actions";
 
 export default function CommissionForm({
   commissionEnabled,
+  commissionMode,
 }: {
   commissionEnabled: boolean;
+  commissionMode: string;
 }) {
   const [state, formAction, pending] = useActionState(
-    toggleCommissionAction,
+    updateCommissionSettingsAction,
     null,
   );
 
@@ -39,6 +41,45 @@ export default function CommissionForm({
           </span>
         </span>
       </label>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-white">
+          Como a comissão é calculada
+        </legend>
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+          <input
+            type="radio"
+            name="mode"
+            value="single"
+            defaultChecked={commissionMode !== "stacked"}
+            className="mt-0.5 size-4 accent-brand"
+          />
+          <span>
+            <span className="font-medium text-white">Taxa única</span>
+            <span className="block text-xs text-gray-400">
+              Vale o % do profissional quando preenchido, senão o % do
+              serviço. Um só % por atendimento.
+            </span>
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+          <input
+            type="radio"
+            name="mode"
+            value="stacked"
+            defaultChecked={commissionMode === "stacked"}
+            className="mt-0.5 size-4 accent-brand"
+          />
+          <span>
+            <span className="font-medium text-white">Fixa + adicional</span>
+            <span className="block text-xs text-gray-400">
+              O % do profissional é a comissão fixa sobre o valor cheio, e o
+              % do serviço é um adicional sobre o que sobrou. Bom para
+              incentivar serviços com pouca procura.
+            </span>
+          </span>
+        </label>
+      </fieldset>
 
       <Button
         type="submit"

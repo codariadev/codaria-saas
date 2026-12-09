@@ -9,18 +9,44 @@ import {
 } from "@/db/schema";
 import { getTenantDb } from "@/lib/tenant-db";
 import { listVisibleProfessionals } from "@/lib/professionals";
+import { monthRangeBrt } from "@/lib/timezone";
 
 export type TenantRow = typeof tenants.$inferSelect;
 
 export { formatCents } from "@/lib/money";
 
-export function effectiveCommissionPercent(
+export type CommissionMode = "single" | "stacked";
+
+export type CommissionResult = {
+  commissionPercent: number;
+  commissionCents: number;
+};
+
+export function computeCommission(
+  amountCents: number,
   servicePercent: number | null,
   professionalPercent: number | null,
-): number {
-  if (professionalPercent !== null) return professionalPercent;
-  if (servicePercent !== null) return servicePercent;
-  return 0;
+  mode: CommissionMode,
+): CommissionResult {
+  if (mode === "stacked") {
+    const basePercent = professionalPercent ?? 0;
+    const baseCents = Math.round((amountCents * basePercent) / 100);
+    const extraPercent = servicePercent ?? 0;
+    const extraCents = Math.round(
+      ((amountCents - baseCents) * extraPercent) / 100,
+    );
+    const totalCents = baseCents + extraCents;
+    const percent =
+      amountCents > 0
+        ? Math.round((totalCents / amountCents) * 100)
+        : 0;
+    return { commissionPercent: percent, commissionCents: totalCents };
+  }
+  const percent = professionalPercent ?? servicePercent ?? 0;
+  return {
+    commissionPercent: percent,
+    commissionCents: Math.round((amountCents * percent) / 100),
+  };
 }
 
 export function parseCommissionPercent(
@@ -96,10 +122,9 @@ export type MonthlySummary = {
 export async function getMonthlySummary(
   tenant: TenantRow,
   year: number,
-  month: number, // 1 a 12
+  month: number,
 ): Promise<MonthlySummary> {
-  const from = new Date(year, month - 1, 1);
-  const to = new Date(year, month, 1);
+  const { from, to } = monthRangeBrt(year, month);
   const rows = await listTransactions(tenant, from, to);
 
   const summary: MonthlySummary = {
@@ -311,13 +336,14 @@ export async function recordAppointmentIncome(
     );
   if (!row || row.status !== "completed") return;
 
-  const percent = tenant.commissionEnabled
-    ? effectiveCommissionPercent(
+  const { commissionPercent, commissionCents } = tenant.commissionEnabled
+    ? computeCommission(
+        row.priceCents,
         row.serviceCommissionPercent,
         row.professionalCommissionPercent,
+        tenant.commissionMode === "stacked" ? "stacked" : "single",
       )
-    : 0;
-  const commissionCents = Math.round((row.priceCents * percent) / 100);
+    : { commissionPercent: 0, commissionCents: 0 };
 
   await tenantDb.insert(transactions).values({
     tenantId: tenant.id,
@@ -328,7 +354,7 @@ export async function recordAppointmentIncome(
     date: row.startsAt,
     appointmentId: row.id,
     professionalId: row.professionalId,
-    commissionPercent: percent,
+    commissionPercent,
     commissionCents,
   });
 }

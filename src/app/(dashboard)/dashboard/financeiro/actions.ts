@@ -9,6 +9,7 @@ import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
 import { getVisibleProfessional } from "@/lib/professionals";
+import { startOfDayBrt } from "@/lib/timezone";
 
 export type TransactionFormState = { error?: string } | null;
 export type CommissionFormState = { error?: string } | null;
@@ -17,8 +18,13 @@ function parseBrDate(raw: string): Date | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
   if (!match) return null;
   const [, day, month, year] = match;
-  const date = new Date(Number(year), Number(month) - 1, Number(day));
-  return Number.isNaN(date.getTime()) ? null : date;
+  const dayNum = Number(day);
+  const monthNum = Number(month);
+  const yearNum = Number(year);
+  if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) {
+    return null;
+  }
+  return startOfDayBrt(yearNum, monthNum, dayNum);
 }
 
 export async function createTransactionAction(
@@ -101,20 +107,25 @@ export async function deleteTransactionAction(
   revalidatePath("/dashboard");
 }
 
-export async function toggleCommissionAction(
+export async function updateCommissionSettingsAction(
   _prevState: CommissionFormState,
   formData: FormData,
 ): Promise<CommissionFormState> {
   const tenant = await requireCurrentTenant();
   const role = await getCurrentTenantRole();
   if (role !== "owner") {
-    return { error: "Só o dono pode ligar ou desligar a comissão." };
+    return { error: "Só o dono pode alterar as configurações de comissão." };
   }
 
   const enabled = formData.get("enabled") === "on";
+  const mode = String(formData.get("mode") ?? "");
+  if (mode !== "single" && mode !== "stacked") {
+    return { error: "Escolha um modo de comissão válido." };
+  }
+
   await db
     .update(tenants)
-    .set({ commissionEnabled: enabled, updatedAt: new Date() })
+    .set({ commissionEnabled: enabled, commissionMode: mode, updatedAt: new Date() })
     .where(eq(tenants.id, tenant.id));
 
   revalidatePath("/dashboard/configuracoes");

@@ -13,6 +13,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import {
+  brtParts,
+  formatBrDayHeading,
+  formatBrTime,
+  startOfDayBrt,
+} from "@/lib/timezone";
 import AppointmentActions from "./appointment-actions";
 
 const STATUS_LABEL: Record<AppointmentStatus, string> = {
@@ -28,41 +34,32 @@ const STATUS_CLASS: Record<AppointmentStatus, string> = {
 };
 
 function parseDayParam(value: string | undefined): Date {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return today;
-  const [year, month, day] = value.split("-").map(Number);
-  const parsed = new Date(year, month - 1, day);
-  return Number.isNaN(parsed.getTime()) ? today : parsed;
+  const { year, month, day } = brtParts(new Date());
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return startOfDayBrt(year, month, day);
+  }
+  const [y, m, d] = value.split("-").map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) {
+    return startOfDayBrt(year, month, day);
+  }
+  return startOfDayBrt(y, m, d);
 }
 
 function toDayParam(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  const { year, month, day } = brtParts(date);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+  return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
 function formatTime(date: Date): string {
-  return date.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatBrTime(date);
 }
 
 function formatDayHeading(date: Date): string {
-  return date.toLocaleDateString("pt-BR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return formatBrDayHeading(date);
 }
 
 function capitalizeFirst(text: string): string {

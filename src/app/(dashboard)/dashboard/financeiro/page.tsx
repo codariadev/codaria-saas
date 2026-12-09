@@ -3,6 +3,11 @@ import { requireCurrentTenant } from "@/lib/auth";
 import { formatCents } from "@/lib/money";
 import { getMonthlySummary, listTransactions } from "@/lib/finance";
 import {
+  currentMonthBrt,
+  formatBrDate,
+  monthRangeBrt,
+} from "@/lib/timezone";
+import {
   Card,
   CardContent,
   CardHeader,
@@ -22,8 +27,8 @@ function parseMonthParam(raw: string | undefined): {
   year: number;
   month: number;
 } {
-  const now = new Date();
-  const fallback = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const now = currentMonthBrt();
+  const fallback = { year: now.year, month: now.month };
   if (!raw) return fallback;
   const match = /^(\d{4})-(\d{2})$/.exec(raw);
   if (!match) return fallback;
@@ -55,7 +60,7 @@ function monthLabel(year: number, month: number): string {
 }
 
 function formatDate(date: Date): string {
-  return date.toLocaleDateString("pt-BR");
+  return formatBrDate(date);
 }
 
 export default async function FinancePage({
@@ -93,8 +98,7 @@ export default async function FinancePage({
     );
   }
 
-  const from = new Date(year, month - 1, 1);
-  const to = new Date(year, month, 1);
+  const { from, to } = monthRangeBrt(year, month);
   const summary = await getMonthlySummary(tenant, year, month);
   const rows = await listTransactions(tenant, from, to);
 

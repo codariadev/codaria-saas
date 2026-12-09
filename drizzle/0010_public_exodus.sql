@@ -1,0 +1,1 @@
+ALTER TABLE "tenants" ADD COLUMN "commission_mode" text DEFAULT 'single' NOT NULL;

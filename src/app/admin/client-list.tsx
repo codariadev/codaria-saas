@@ -24,6 +24,7 @@ import {
   updateClientAction,
 } from "./actions";
 import type { AdminTenantRow } from "@/lib/admin";
+import { formatBrDate } from "@/lib/timezone";
 
 export type AdminClientGroup = {
   key: string;
@@ -177,9 +178,7 @@ export default function AdminClientList({
                         </span>
                       </TableCell>
                       <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
-                        {new Date(branch.createdAt).toLocaleDateString(
-                          "pt-BR",
-                        )}
+                        {formatBrDate(new Date(branch.createdAt))}
                       </TableCell>
                       <TableCell className="px-4 py-3 text-right">
                         <button

@@ -64,6 +64,13 @@
       "when": 1796821754526,
       "tag": "0009_careless_bloodscream",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796837976825,
+      "tag": "0010_public_exodus",
+      "breakpoints": true
     }
   ]
 }

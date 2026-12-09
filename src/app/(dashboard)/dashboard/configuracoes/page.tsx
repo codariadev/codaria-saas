@@ -53,12 +53,19 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardContent>
           {isOwner ? (
-            <CommissionForm commissionEnabled={tenant.commissionEnabled} />
+            <CommissionForm
+              commissionEnabled={tenant.commissionEnabled}
+              commissionMode={tenant.commissionMode}
+            />
           ) : (
             <p className="text-sm text-gray-300">
               A comissão está{" "}
               {tenant.commissionEnabled ? "ligada" : "desligada"} neste
-              estabelecimento. Só o dono pode alterar.
+              estabelecimento. Modo:{" "}
+              {tenant.commissionMode === "stacked"
+                ? "fixa + adicional"
+                : "taxa única"}
+              . Só o dono pode alterar.
             </p>
           )}
         </CardContent>

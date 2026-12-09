@@ -8,6 +8,7 @@ import { getVisibleProfessional } from "@/lib/professionals";
 import { getTenantDb } from "@/lib/tenant-db";
 import { requireCurrentTenant } from "@/lib/auth";
 import { recordAppointmentIncome } from "@/lib/finance";
+import { brtParts, parseBrDateTime } from "@/lib/timezone";
 
 export type AppointmentFormState = { error?: string } | null;
 
@@ -40,10 +41,8 @@ export async function createAppointmentAction(
     return { error: "Horário inválido. Use o formato HH:MM." };
   }
 
-  const [day, month, year] = fields.date.split("/").map(Number);
-  const [hours, minutes] = fields.time.split(":").map(Number);
-  const startsAt = new Date(year, month - 1, day, hours, minutes);
-  if (Number.isNaN(startsAt.getTime())) {
+  const startsAt = parseBrDateTime(fields.date, fields.time);
+  if (!startsAt) {
     return { error: "Data ou horário inválido." };
   }
   if (startsAt < new Date()) {
@@ -119,6 +118,7 @@ export async function createAppointmentAction(
     notes: fields.notes,
   });
 
+  const { year, month, day } = brtParts(startsAt);
   const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   redirect(`/dashboard/agendamentos?data=${isoDate}`);
 }

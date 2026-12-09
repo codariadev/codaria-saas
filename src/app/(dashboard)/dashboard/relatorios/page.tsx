@@ -6,6 +6,7 @@ import {
   getMonthlySummary,
   getRevenueByService,
 } from "@/lib/finance";
+import { currentMonthBrt, monthRangeBrt } from "@/lib/timezone";
 import {
   Card,
   CardContent,
@@ -25,8 +26,8 @@ function parseMonthParam(raw: string | undefined): {
   year: number;
   month: number;
 } {
-  const now = new Date();
-  const fallback = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const now = currentMonthBrt();
+  const fallback = { year: now.year, month: now.month };
   if (!raw) return fallback;
   const match = /^(\d{4})-(\d{2})$/.exec(raw);
   if (!match) return fallback;
@@ -92,8 +93,7 @@ export default async function ReportsPage({
     );
   }
 
-  const from = new Date(year, month - 1, 1);
-  const to = new Date(year, month, 1);
+  const { from, to } = monthRangeBrt(year, month);
   const summary = await getMonthlySummary(tenant, year, month);
   const commissions = await getCommissionsToPay(tenant, from, to);
   const byService = await getRevenueByService(tenant, from, to);

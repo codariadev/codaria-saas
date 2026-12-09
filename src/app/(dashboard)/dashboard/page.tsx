@@ -20,6 +20,11 @@ import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import { formatCents } from "@/lib/money";
 import { getMonthlySummary } from "@/lib/finance";
 import {
+  currentMonthBrt,
+  formatBrDate,
+  todayRangeBrt,
+} from "@/lib/timezone";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -62,10 +67,7 @@ export default async function DashboardPage() {
       .where(eq(clients.tenantId, tenant.id));
     clientsCount = cli?.value ?? 0;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const { from: today, to: tomorrow } = todayRangeBrt();
     const [apt] = await tenantDb
       .select({ value: count() })
       .from(appointments)
@@ -81,17 +83,13 @@ export default async function DashboardPage() {
   }
 
   if (tenant?.financeEnabled) {
-    const now = new Date();
-    const summary = await getMonthlySummary(
-      tenant,
-      now.getFullYear(),
-      now.getMonth() + 1,
-    );
+    const { year, month } = currentMonthBrt();
+    const summary = await getMonthlySummary(tenant, year, month);
     monthBalanceCents = summary.balanceCents;
   }
 
   const memberSince = user?.createdAt
-    ? user.createdAt.toLocaleDateString("pt-BR")
+    ? formatBrDate(user.createdAt)
     : "—";
 
   const modules = [
@@ -179,7 +177,7 @@ export default async function DashboardPage() {
                   {tenant.branchLabel}
                 </p>
                 <p className="mt-1 text-xs text-gray-400">
-                  Criado em {tenant.createdAt.toLocaleDateString("pt-BR")}
+                  Criado em {formatBrDate(tenant.createdAt)}
                 </p>
               </>
             ) : (
