@@ -1,0 +1,124 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { tenants, transactions } from "@/db/schema";
+import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
+import { getTenantDb } from "@/lib/tenant-db";
+import { parsePriceToCents } from "@/lib/money";
+import { getVisibleProfessional } from "@/lib/professionals";
+
+export type TransactionFormState = { error?: string } | null;
+export type CommissionFormState = { error?: string } | null;
+
+function parseBrDate(raw: string): Date | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export async function createTransactionAction(
+  _prevState: TransactionFormState,
+  formData: FormData,
+): Promise<TransactionFormState> {
+  const tenant = await requireCurrentTenant();
+  if (!tenant.financeEnabled) {
+    return {
+      error: "O módulo Financeiro não está ativo para este estabelecimento.",
+    };
+  }
+  const tenantDb = getTenantDb(tenant);
+
+  const type = String(formData.get("type") ?? "");
+  const amount = parsePriceToCents(String(formData.get("amount") ?? ""));
+  const description = String(formData.get("description") ?? "").trim();
+  const category = String(formData.get("category") ?? "").trim() || null;
+  const date = parseBrDate(String(formData.get("date") ?? ""));
+  const professionalId = String(formData.get("professionalId") ?? "") || null;
+
+  if (type !== "income" && type !== "expense") {
+    return { error: "Escolha receita ou despesa." };
+  }
+  if (amount === null || amount <= 0) {
+    return { error: "Informe um valor válido, ex.: 49,90." };
+  }
+  if (description.length < 2) {
+    return { error: "Informe uma descrição." };
+  }
+  if (!date) {
+    return { error: "Data inválida. Use o formato DD/MM/AAAA." };
+  }
+  if (professionalId) {
+    const professional = await getVisibleProfessional(tenant, professionalId);
+    if (!professional) return { error: "Profissional não encontrado." };
+  }
+
+  await tenantDb.insert(transactions).values({
+    tenantId: tenant.id,
+    type,
+    amountCents: amount,
+    description,
+    category,
+    date,
+    professionalId,
+  });
+
+  revalidatePath("/dashboard/financeiro");
+  revalidatePath("/dashboard");
+  redirect("/dashboard/financeiro");
+}
+
+export async function deleteTransactionAction(
+  formData: FormData,
+): Promise<void> {
+  const tenant = await requireCurrentTenant();
+  const tenantDb = getTenantDb(tenant);
+  const id = String(formData.get("id") ?? "");
+
+  const [existing] = await tenantDb
+    .select({ id: transactions.id, appointmentId: transactions.appointmentId })
+    .from(transactions)
+    .where(
+      and(eq(transactions.id, id), eq(transactions.tenantId, tenant.id)),
+    );
+  if (!existing) {
+    revalidatePath("/dashboard/financeiro");
+    return;
+  }
+
+  if (existing.appointmentId) {
+    revalidatePath("/dashboard/financeiro");
+    return;
+  }
+
+  await tenantDb.delete(transactions).where(eq(transactions.id, id));
+
+  revalidatePath("/dashboard/financeiro");
+  revalidatePath("/dashboard");
+}
+
+export async function toggleCommissionAction(
+  _prevState: CommissionFormState,
+  formData: FormData,
+): Promise<CommissionFormState> {
+  const tenant = await requireCurrentTenant();
+  const role = await getCurrentTenantRole();
+  if (role !== "owner") {
+    return { error: "Só o dono pode ligar ou desligar a comissão." };
+  }
+
+  const enabled = formData.get("enabled") === "on";
+  await db
+    .update(tenants)
+    .set({ commissionEnabled: enabled, updatedAt: new Date() })
+    .where(eq(tenants.id, tenant.id));
+
+  revalidatePath("/dashboard/configuracoes");
+  revalidatePath("/dashboard/financeiro");
+  revalidatePath("/dashboard/relatorios");
+  return null;
+}

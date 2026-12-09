@@ -1,0 +1,35 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { deleteTransactionAction } from "./actions";
+
+export default function TransactionActions({ id }: { id: string }) {
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <form
+      action={async (formData: FormData) => {
+        if (!confirming) {
+          setConfirming(true);
+          return;
+        }
+        await deleteTransactionAction(formData);
+      }}
+    >
+      <input type="hidden" name="id" value={id} />
+      <Button
+        type="submit"
+        variant="ghost"
+        size="sm"
+        className={
+          confirming
+            ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+            : "text-gray-400 hover:bg-white/5 hover:text-white"
+        }
+      >
+        {confirming ? "Confirmar exclusão?" : "Excluir"}
+      </Button>
+    </form>
+  );
+}

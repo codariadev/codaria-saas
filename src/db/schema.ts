@@ -19,6 +19,8 @@ export const tenants = pgTable("tenants", {
   address: text("address"),
   dbMode: text("db_mode").notNull().default("shared"),
   dbUrlEncrypted: text("db_url_encrypted"),
+  financeEnabled: boolean("finance_enabled").default(true).notNull(),
+  commissionEnabled: boolean("commission_enabled").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -68,6 +70,7 @@ export const services = pgTable(
     description: text("description"),
     priceCents: integer("price_cents").notNull().default(0),
     durationMinutes: integer("duration_minutes").notNull().default(60),
+    commissionPercent: integer("commission_percent"),
     active: boolean("active").default(true).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -100,6 +103,7 @@ export const professionals = pgTable(
     name: text("name").notNull(),
     phone: text("phone"),
     active: boolean("active").default(true).notNull(),
+    commissionPercent: integer("commission_percent"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -157,3 +161,24 @@ export const appointments = pgTable(
     index("appointments_service_id_idx").on(t.serviceId),
   ],
 );
+
+export type TransactionType = "income" | "expense";
+
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    description: text("description").notNull(),
+    category: text("category"),
+    date: timestamp("date").notNull().defaultNow(),
+    appointmentId: uuid("appointment_id").references(() => appointments.id, { onDelete: "set null" }),
+    professionalId: uuid("professional_id").references(() => professionals.id, { onDelete: "set null" }),
+    commissionPercent: integer("commission_percent"),
+    commissionCents: integer("commission_cents"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  }
+)

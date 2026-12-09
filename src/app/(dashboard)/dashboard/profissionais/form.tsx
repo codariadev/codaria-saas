@@ -11,6 +11,7 @@ export type ProfessionalInitial = {
   name: string;
   phone: string | null;
   active: boolean;
+  commissionPercent: number | null;
 };
 
 export type ProfessionalBranch = {
@@ -78,6 +79,27 @@ export default function ProfessionalForm({
           defaultValue={initial?.phone ?? ""}
           className={inputClass}
         />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="commissionPercent" className={labelClass}>
+          Comissão (%)
+        </Label>
+        <Input
+          id="commissionPercent"
+          name="commissionPercent"
+          type="number"
+          min={0}
+          max={100}
+          step={1}
+          placeholder="Ex.: 40"
+          defaultValue={initial?.commissionPercent ?? ""}
+          className={inputClass}
+        />
+        <p className="text-xs text-gray-400">
+          Se vazio, vale a comissão do serviço. Se preenchido, passa por
+          cima da comissão do serviço.
+        </p>
       </div>
 
       {branches.length > 1 ? (

@@ -45,6 +45,7 @@ export async function createClientAction(
   const address = String(formData.get("address") ?? "").trim() || null;
   const dbMode = String(formData.get("dbMode") ?? "shared");
   const databaseUrl = String(formData.get("databaseUrl") ?? "").trim();
+  const financeEnabled = formData.get("financeEnabled") === "on";
 
   if (name.length < 2) {
     return { error: "O nome precisa ter ao menos 2 caracteres." };
@@ -141,6 +142,7 @@ export async function createClientAction(
       address,
       dbMode: dbMode === "shared" ? "shared" : "dedicated",
       dbUrlEncrypted,
+      financeEnabled,
     })
     .returning();
 
@@ -154,6 +156,7 @@ export async function createClientAction(
       phone: tenant.phone,
       address: tenant.address,
       dbMode: "dedicated",
+      financeEnabled: tenant.financeEnabled,
     });
   }
 
@@ -181,6 +184,7 @@ export async function updateClientAction(
   const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
   const phone = String(formData.get("phone") ?? "").trim() || null;
   const address = String(formData.get("address") ?? "").trim() || null;
+  const financeEnabled = formData.get("financeEnabled") === "on";
 
   if (!id) return { error: "Cliente não encontrado." };
   if (name.length < 2) {
@@ -206,7 +210,15 @@ export async function updateClientAction(
 
   await db
     .update(tenants)
-    .set({ name, branchLabel, slug, phone, address, updatedAt: new Date() })
+    .set({
+      name,
+      branchLabel,
+      slug,
+      phone,
+      address,
+      financeEnabled,
+      updatedAt: new Date(),
+    })
     .where(eq(tenants.id, id));
 
   revalidatePath("/admin");

@@ -24,6 +24,7 @@ type NavItem = {
   href?: string;
   icon: React.ComponentType<{ className?: string }>;
   soon?: boolean;
+  requiresFinance?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -33,20 +34,32 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
   { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
   { label: "Estoque", icon: Package, soon: true },
-  { label: "Financeiro", icon: Wallet, soon: true },
-  { label: "Relatórios", icon: BarChart3, soon: true },
-  { label: "Configurações", icon: Settings, soon: true },
+  {
+    label: "Financeiro",
+    href: "/dashboard/financeiro",
+    icon: Wallet,
+    requiresFinance: true,
+  },
+  {
+    label: "Relatórios",
+    href: "/dashboard/relatorios",
+    icon: BarChart3,
+    requiresFinance: true,
+  },
+  { label: "Configurações", href: "/dashboard/configuracoes", icon: Settings },
 ];
 
 function SidebarContent({
   tenantName,
   tenants,
   currentTenantId,
+  financeEnabled,
   onNavigate,
 }: {
   tenantName: string | null;
   tenants: { id: string; name: string; branchLabel: string; role: string }[];
   currentTenantId: string;
+  financeEnabled: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -91,6 +104,8 @@ function SidebarContent({
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
+          if (item.requiresFinance && !financeEnabled) return null;
+
           const Icon = item.icon;
           const isActive = item.href === pathname;
           const linkClass = cn(
@@ -143,6 +158,7 @@ export default function DashboardShell({
   tenantName,
   tenants,
   currentTenantId,
+  financeEnabled,
   logoutButton,
   children,
 }: {
@@ -151,6 +167,7 @@ export default function DashboardShell({
   tenantName: string | null;
   tenants: { id: string; name: string; branchLabel: string; role: string }[];
   currentTenantId: string;
+  financeEnabled: boolean;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -164,6 +181,7 @@ export default function DashboardShell({
           tenantName={tenantName}
           tenants={tenants}
           currentTenantId={currentTenantId}
+          financeEnabled={financeEnabled}
         />
       </aside>
 
@@ -187,6 +205,7 @@ export default function DashboardShell({
               tenantName={tenantName}
               tenants={tenants}
               currentTenantId={currentTenantId}
+              financeEnabled={financeEnabled}
               onNavigate={() => setMenuOpen(false)}
             />
           </aside>

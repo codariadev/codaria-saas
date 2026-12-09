@@ -14,13 +14,14 @@ export type AdminClientInitial = {
   phone: string | null;
   address: string | null;
   dbMode: "shared" | "dedicated";
+  financeEnabled: boolean;
   ownerEmail: string;
 };
 
-/** Pré-preenchimento para "nova filial": nome e dono do cliente. */
 export type AdminClientPreset = {
   name: string;
   ownerEmail: string;
+  financeEnabled: boolean;
 };
 
 const inputClass =
@@ -50,7 +51,6 @@ export default function ClientForm({
     formData: FormData,
   ) => Promise<AdminClientFormState>;
   submitLabel: string;
-  /** Quando o form está num modal: fecha o modal (Cancelar / Fechar). */
   onClose?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
@@ -67,6 +67,9 @@ export default function ClientForm({
   const [slugTouched, setSlugTouched] = useState(false);
   const [dbMode, setDbMode] = useState(
     initial?.dbMode === "dedicated" ? "dedicated-existing" : "shared",
+  );
+  const [financeEnabled, setFinanceEnabled] = useState(
+    initial?.financeEnabled ?? preset?.financeEnabled ?? true,
   );
 
   function syncSlug(nextName: string, nextLabel: string) {
@@ -337,6 +340,27 @@ export default function ClientForm({
           )}
         </div>
       )}
+
+      <div className="space-y-2">
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            name="financeEnabled"
+            checked={financeEnabled}
+            onChange={(e) => setFinanceEnabled(e.target.checked)}
+            className="mt-0.5 size-4 accent-brand"
+          />
+          <span>
+            <span className="font-medium text-white">
+              Módulo Financeiro
+            </span>
+            <span className="block text-xs text-gray-400">
+              Faz parte do plano contratado. Desmarcado, o cliente não vê o
+              Financeiro nem os Relatórios.
+            </span>
+          </span>
+        </label>
+      </div>
 
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={pending}>

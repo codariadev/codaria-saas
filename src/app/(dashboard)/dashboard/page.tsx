@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { and, count, eq, gte, lt } from "drizzle-orm";
-import { CalendarDays, ClipboardList, Scissors, Users } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardList,
+  Scissors,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { db } from "@/db";
 import {
   appointments,
@@ -11,6 +17,8 @@ import {
 import { countVisibleProfessionals } from "@/lib/professionals";
 import { getTenantDb } from "@/lib/tenant-db";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
+import { formatCents } from "@/lib/money";
+import { getMonthlySummary } from "@/lib/finance";
 import {
   Card,
   CardContent,
@@ -28,6 +36,7 @@ export default async function DashboardPage() {
   let professionalsCount = 0;
   let clientsCount = 0;
   let todayAppointments = 0;
+  let monthBalanceCents: number | null = null;
 
   if (tenant) {
     const [team] = await db
@@ -69,6 +78,16 @@ export default async function DashboardPage() {
         ),
       );
     todayAppointments = apt?.value ?? 0;
+  }
+
+  if (tenant?.financeEnabled) {
+    const now = new Date();
+    const summary = await getMonthlySummary(
+      tenant,
+      now.getFullYear(),
+      now.getMonth() + 1,
+    );
+    monthBalanceCents = summary.balanceCents;
   }
 
   const memberSince = user?.createdAt
@@ -119,6 +138,16 @@ export default async function DashboardPage() {
       href: "/dashboard/servicos",
       soon: false,
       count: servicesCount,
+    },
+    {
+      title: "Financeiro",
+      description:
+        tenant?.financeEnabled && monthBalanceCents !== null
+          ? `Saldo do mês: ${formatCents(monthBalanceCents)}.`
+          : "Módulo não incluído no plano deste estabelecimento.",
+      icon: Wallet,
+      href: tenant?.financeEnabled ? "/dashboard/financeiro" : undefined,
+      soon: false,
     },
   ];
 
@@ -211,7 +240,7 @@ export default async function DashboardPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           Números reais do estabelecimento atual — nada aqui é inventado.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((module) => {
             const Icon = module.icon;
 

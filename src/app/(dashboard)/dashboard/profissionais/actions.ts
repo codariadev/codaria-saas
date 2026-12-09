@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { getVisibleProfessional } from "@/lib/professionals";
+import { parseCommissionPercent } from "@/lib/finance";
 
 export type ProfessionalFormState = { error?: string } | null;
 
@@ -46,6 +47,13 @@ export async function createProfessionalAction(
     return { error: "Informe o nome do profissional." };
   }
 
+  const commissionPercent = parseCommissionPercent(formData);
+  if (commissionPercent === undefined) {
+    return {
+      error: "Comissão inválida. Use um número inteiro de 0 a 100.",
+    };
+  }
+
   const selectedTenantIds = await readSelectedTenantIds(formData);
   const tenantIds =
     selectedTenantIds.length > 0 ? selectedTenantIds : [tenant.id];
@@ -57,6 +65,7 @@ export async function createProfessionalAction(
       name: fields.name,
       phone: fields.phone,
       active: fields.active,
+      commissionPercent,
     })
     .returning();
 
@@ -86,6 +95,13 @@ export async function updateProfessionalAction(
     return { error: "Informe o nome do profissional." };
   }
 
+  const commissionPercent = parseCommissionPercent(formData);
+  if (commissionPercent === undefined) {
+    return {
+      error: "Comissão inválida. Use um número inteiro de 0 a 100.",
+    };
+  }
+
   const selectedTenantIds = await readSelectedTenantIds(formData);
   if (selectedTenantIds.length === 0) {
     return {
@@ -99,6 +115,7 @@ export async function updateProfessionalAction(
       name: fields.name,
       phone: fields.phone,
       active: fields.active,
+      commissionPercent,
       updatedAt: new Date(),
     })
     .where(eq(professionals.id, id));

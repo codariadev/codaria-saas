@@ -14,17 +14,13 @@ export type ServiceInitial = {
   priceCents: number;
   durationMinutes: number;
   active: boolean;
+  commissionPercent: number | null;
 };
 
 const inputClass =
   "border-white/20 bg-white/5 text-white placeholder:text-gray-500";
 const labelClass = "text-gray-300";
 
-/**
- * Formulário de serviço, usado tanto para criar quanto para editar. O
- * preço é digitado em reais ("49,90") e convertido para centavos na
- * action; a duração é em minutos.
- */
 export default function ServiceForm({
   initial,
   action,
@@ -78,7 +74,7 @@ export default function ServiceForm({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
           <Label htmlFor="price" className={labelClass}>
             Preço (R$)
@@ -112,6 +108,27 @@ export default function ServiceForm({
             className={inputClass}
           />
         </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="commissionPercent" className={labelClass}>
+            Comissão (%)
+          </Label>
+          <Input
+            id="commissionPercent"
+            name="commissionPercent"
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            placeholder="Ex.: 10"
+            defaultValue={initial?.commissionPercent ?? ""}
+            className={inputClass}
+          />
+          <p className="text-xs text-gray-400">
+            Se vazio, vale a comissão do profissional. Se nenhum tiver, a
+            comissão é zero.
+          </p>
+        </div>
       </div>
 
       <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
@@ -119,7 +136,7 @@ export default function ServiceForm({
           type="checkbox"
           name="active"
           defaultChecked={initial?.active ?? true}
-          className="size-4 accent-[#a78bfa]"
+          className="size-4 accent-brand"
         />
         Serviço ativo (aparece no agendamento)
       </label>

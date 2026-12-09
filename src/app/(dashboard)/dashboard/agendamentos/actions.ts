@@ -7,6 +7,7 @@ import { appointments, clients, services } from "@/db/schema";
 import { getVisibleProfessional } from "@/lib/professionals";
 import { getTenantDb } from "@/lib/tenant-db";
 import { requireCurrentTenant } from "@/lib/auth";
+import { recordAppointmentIncome } from "@/lib/finance";
 
 export type AppointmentFormState = { error?: string } | null;
 
@@ -39,7 +40,6 @@ export async function createAppointmentAction(
     return { error: "Horário inválido. Use o formato HH:MM." };
   }
 
-  // A data vem do formulário em formato brasileiro (DD/MM/AAAA).
   const [day, month, year] = fields.date.split("/").map(Number);
   const [hours, minutes] = fields.time.split(":").map(Number);
   const startsAt = new Date(year, month - 1, day, hours, minutes);
@@ -50,7 +50,6 @@ export async function createAppointmentAction(
     return { error: "Não é possível agendar no passado." };
   }
 
-  // O cliente precisa pertencer à filial atual.
   const [client] = await tenantDb
     .select({ id: clients.id })
     .from(clients)
@@ -62,9 +61,6 @@ export async function createAppointmentAction(
     );
   if (!client) return { error: "Cliente não encontrado." };
 
-  // O profissional precisa ser visível nesta filial (regra dos vínculos)
-  // e estar ativo — o formulário só mostra os ativos, mas a checagem
-  // aqui impede que alguém contorne isso enviando o formulário na mão.
   const professional = await getVisibleProfessional(
     tenant,
     fields.professionalId,
@@ -74,7 +70,6 @@ export async function createAppointmentAction(
     return { error: "Esse profissional está inativo." };
   }
 
-  // O serviço precisa pertencer à filial atual e estar ativo.
   const [service] = await tenantDb
     .select({
       id: services.id,
@@ -91,16 +86,10 @@ export async function createAppointmentAction(
   if (!service) return { error: "Serviço não encontrado." };
   if (!service.active) return { error: "Esse serviço está inativo." };
 
-  // O término é o início + a duração do serviço.
   const endsAt = new Date(
     startsAt.getTime() + service.durationMinutes * 60_000,
   );
 
-  // CONFLITO: dois intervalos se cruzam quando o início de um é antes
-  // do fim do outro, e vice-versa. Ex.: existe 14:00–15:00 e o novo é
-  // 14:30–15:30 → 14:30 < 15:00 E 15:30 > 14:00 → conflito. Mas um novo
-  // 15:00–16:00 não conflita, porque 15:00 não é menor que 15:00 —
-  // terminar quando o outro começa é permitido.
   const [conflict] = await tenantDb
     .select({ id: appointments.id })
     .from(appointments)
@@ -130,7 +119,6 @@ export async function createAppointmentAction(
     notes: fields.notes,
   });
 
-  // O endereço da lista usa a data em formato ISO (AAAA-MM-DD).
   const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   redirect(`/dashboard/agendamentos?data=${isoDate}`);
 }
@@ -162,8 +150,13 @@ async function setAppointmentStatus(
     .set({ status, updatedAt: new Date() })
     .where(eq(appointments.id, id));
 
+  if (status === "completed") {
+    await recordAppointmentIncome(tenant, id);
+  }
+
   revalidatePath("/dashboard/agendamentos");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/financeiro");
 }
 
 export async function completeAppointmentAction(formData: FormData) {

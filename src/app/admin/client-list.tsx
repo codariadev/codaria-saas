@@ -34,7 +34,12 @@ export type AdminClientGroup = {
 
 type ModalState =
   | { mode: "create" }
-  | { mode: "create-branch"; name: string; ownerEmail: string }
+  | {
+      mode: "create-branch";
+      name: string;
+      ownerEmail: string;
+      financeEnabled: boolean;
+    }
   | { mode: "edit"; tenant: AdminTenantRow }
   | null;
 
@@ -47,8 +52,6 @@ export default function AdminClientList({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const open = modal !== null;
 
-  // Excluir é em dois cliques: o primeiro arma a confirmação, o
-  // segundo apaga de verdade. Não tem volta.
   async function handleDelete(branchId: string) {
     if (confirmDeleteId !== branchId) {
       setConfirmDeleteId(branchId);
@@ -105,6 +108,8 @@ export default function AdminClientList({
                       mode: "create-branch",
                       name: client.name,
                       ownerEmail: client.ownerEmail,
+                      financeEnabled:
+                        client.branches[0]?.financeEnabled ?? true,
                     })
                   }
                 >
@@ -121,6 +126,9 @@ export default function AdminClientList({
                     </TableHead>
                     <TableHead className="px-4 py-3 font-medium">
                       Banco
+                    </TableHead>
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                      Financeiro
                     </TableHead>
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Criada em
@@ -155,6 +163,17 @@ export default function AdminClientList({
                           {branch.dbMode === "dedicated"
                             ? "Dedicado"
                             : "Compartilhado"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden px-4 py-3 md:table-cell">
+                        <span
+                          className={
+                            branch.financeEnabled
+                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
+                          }
+                        >
+                          {branch.financeEnabled ? "Ativo" : "Não incluído"}
                         </span>
                       </TableCell>
                       <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
@@ -220,7 +239,11 @@ export default function AdminClientList({
             />
           ) : modal?.mode === "create-branch" ? (
             <ClientForm
-              preset={{ name: modal.name, ownerEmail: modal.ownerEmail }}
+              preset={{
+                name: modal.name,
+                ownerEmail: modal.ownerEmail,
+                financeEnabled: modal.financeEnabled,
+              }}
               action={createClientAction}
               submitLabel="Criar filial"
               onClose={() => setModal(null)}

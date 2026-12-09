@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
+import { parseCommissionPercent } from "@/lib/finance";
 
 export type ServiceFormState = { error?: string } | null;
 
@@ -40,6 +41,13 @@ export async function createServiceAction(
   const error = validate(fields);
   if (error) return { error };
 
+  const commissionPercent = parseCommissionPercent(formData);
+  if (commissionPercent === undefined) {
+    return {
+      error: "Comissão inválida. Use um número inteiro de 0 a 100.",
+    };
+  }
+
   await tenantDb.insert(services).values({
     tenantId: tenant.id,
     name: fields.name,
@@ -47,6 +55,7 @@ export async function createServiceAction(
     priceCents: fields.price as number,
     durationMinutes: fields.duration,
     active: fields.active,
+    commissionPercent,
   });
 
   redirect("/dashboard/servicos");
@@ -70,6 +79,13 @@ export async function updateServiceAction(
   const error = validate(fields);
   if (error) return { error };
 
+  const commissionPercent = parseCommissionPercent(formData);
+  if (commissionPercent === undefined) {
+    return {
+      error: "Comissão inválida. Use um número inteiro de 0 a 100.",
+    };
+  }
+
   await tenantDb
     .update(services)
     .set({
@@ -78,6 +94,7 @@ export async function updateServiceAction(
       priceCents: fields.price as number,
       durationMinutes: fields.duration,
       active: fields.active,
+      commissionPercent,
       updatedAt: new Date(),
     })
     .where(eq(services.id, id));
