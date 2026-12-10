@@ -31,11 +31,12 @@ Versão atual: `0.1.0` — em desenvolvimento.
 | Agendamento online (validação de conflito) | ✅ Pronto |
 | Dashboard com métricas reais | ✅ Pronto |
 | Painel admin (`/admin`, banco por cliente, excluir cliente) | ✅ Pronto |
-| Financeiro, comissões e relatórios | ⏳ Planejado |
+| Financeiro, comissões e relatórios | ✅ Pronto |
+| Testes automatizados + CI | ✅ Pronto 
 | Integração WhatsApp | ⏳ Planejado |
 | Deploy (Vercel) | ⏳ Planejado |
 | Rate limiting no login | ⏳ Planejado |
-| Testes automatizados + CI | ⏳ Planejado |
+
 
 ## Arquitetura
 
