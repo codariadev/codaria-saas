@@ -43,6 +43,11 @@ export async function createProductAction(
   formData: FormData,
 ): Promise<ProductFormState> {
   const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) {
+    return {
+      error: "O módulo Produtos e PDV não está incluído no plano deste estabelecimento.",
+    };
+  }
   const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
 
@@ -58,7 +63,7 @@ export async function createProductAction(
     minQuantity: fields.minQuantity as number,
   });
 
-  redirect("/dashboard/estoque");
+  redirect("/dashboard/produtos");
 }
 
 export async function updateProductAction(
@@ -66,6 +71,11 @@ export async function updateProductAction(
   formData: FormData,
 ): Promise<ProductFormState> {
   const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) {
+    return {
+      error: "O módulo Produtos e PDV não está incluído no plano deste estabelecimento.",
+    };
+  }
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
@@ -91,11 +101,12 @@ export async function updateProductAction(
     })
     .where(eq(products.id, id));
 
-  redirect("/dashboard/estoque");
+  redirect("/dashboard/produtos");
 }
 
 export async function deleteProductAction(formData: FormData) {
   const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) return;
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
@@ -103,5 +114,5 @@ export async function deleteProductAction(formData: FormData) {
     .delete(products)
     .where(and(eq(products.id, id), eq(products.tenantId, tenant.id)));
 
-  revalidatePath("/dashboard/estoque");
+  revalidatePath("/dashboard/produtos");
 }

@@ -9,6 +9,13 @@ export type SaleTotals = {
   totalCents: number;
 };
 
+export function shouldUsePdvFlow(tenant: {
+  financeEnabled: boolean;
+  pdvEnabled: boolean;
+}): boolean {
+  return tenant.financeEnabled && tenant.pdvEnabled;
+}
+
 export function parseSaleItems(value: string): SaleItem[] | null {
   let parsed: unknown;
   try {

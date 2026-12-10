@@ -30,7 +30,7 @@ export default async function PdvPage({
     .orderBy(asc(products.name));
 
   if (!appointmentId) {
-    if (!tenant.financeEnabled) redirect("/dashboard");
+    if (!tenant.financeEnabled || !tenant.pdvEnabled) redirect("/dashboard");
     const allClients = await tenantDb
       .select({
         id: clients.id,
@@ -52,7 +52,7 @@ export default async function PdvPage({
     );
   }
 
-  if (!tenant.financeEnabled) redirect("/dashboard/agendamentos");
+  if (!tenant.financeEnabled || !tenant.pdvEnabled) redirect("/dashboard/agendamentos");
 
   const sale = await getSaleAppointment(tenant, appointmentId);
   if (!sale || sale.status !== "completed") {

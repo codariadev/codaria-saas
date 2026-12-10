@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { products } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
@@ -15,6 +15,7 @@ export default async function EditProductPage({
 }) {
   const { id } = await params;
   const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) redirect("/dashboard");
   const tenantDb = getTenantDb(tenant);
 
   const [product] = await tenantDb
@@ -28,10 +29,10 @@ export default async function EditProductPage({
     <div className="space-y-6">
       <div>
         <Link
-          href="/dashboard/estoque"
+          href="/dashboard/produtos"
           className="text-sm text-muted-foreground hover:text-foreground"
         >
-          ← Voltar para estoque
+          ← Voltar para produtos
         </Link>
         <h2 className="mt-2 text-2xl font-semibold">Editar produto</h2>
         <p className="mt-1 text-sm text-muted-foreground">

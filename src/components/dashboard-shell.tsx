@@ -26,21 +26,22 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
   soon?: boolean;
   requiresFinance?: boolean;
+  requiresPdv?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Agendamentos", href: "/dashboard/agendamentos", icon: CalendarDays},
-  { label: "Clientes", href: "/dashboard/clientes", icon: Users },
-  { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
-  { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
-  { label: "Estoque", href: "/dashboard/estoque", icon: Package },
   {
     label: "PDV",
     href: "/dashboard/pdv",
     icon: ShoppingCart,
-    requiresFinance: true,
+    requiresPdv: true,
   },
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Agendamentos", href: "/dashboard/agendamentos", icon: CalendarDays },
+  { label: "Clientes", href: "/dashboard/clientes", icon: Users },
+  { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
+  { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
+  { label: "Produtos", href: "/dashboard/produtos", icon: Package, requiresPdv: true },
   {
     label: "Financeiro",
     href: "/dashboard/financeiro",
@@ -61,12 +62,14 @@ function SidebarContent({
   tenants,
   currentTenantId,
   financeEnabled,
+  pdvEnabled,
   onNavigate,
 }: {
   tenantName: string | null;
   tenants: { id: string; name: string; branchLabel: string; role: string }[];
   currentTenantId: string;
   financeEnabled: boolean;
+  pdvEnabled: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -112,6 +115,7 @@ function SidebarContent({
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
           if (item.requiresFinance && !financeEnabled) return null;
+          if (item.requiresPdv && !pdvEnabled) return null;
 
           const Icon = item.icon;
           const isActive = item.href === pathname;
@@ -166,6 +170,7 @@ export default function DashboardShell({
   tenants,
   currentTenantId,
   financeEnabled,
+  pdvEnabled,
   logoutButton,
   children,
 }: {
@@ -175,6 +180,7 @@ export default function DashboardShell({
   tenants: { id: string; name: string; branchLabel: string; role: string }[];
   currentTenantId: string;
   financeEnabled: boolean;
+  pdvEnabled: boolean;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -189,6 +195,7 @@ export default function DashboardShell({
           tenants={tenants}
           currentTenantId={currentTenantId}
           financeEnabled={financeEnabled}
+          pdvEnabled={pdvEnabled}
         />
       </aside>
 
@@ -213,6 +220,7 @@ export default function DashboardShell({
               tenants={tenants}
               currentTenantId={currentTenantId}
               financeEnabled={financeEnabled}
+              pdvEnabled={pdvEnabled}
               onNavigate={() => setMenuOpen(false)}
             />
           </aside>

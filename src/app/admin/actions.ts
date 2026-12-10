@@ -49,6 +49,13 @@ export async function createClientAction(
   const dbMode = String(formData.get("dbMode") ?? "shared");
   const databaseUrl = String(formData.get("databaseUrl") ?? "").trim();
   const financeEnabled = formData.get("financeEnabled") === "on";
+  const pdvEnabled = formData.get("pdvEnabled") === "on";
+
+  if (pdvEnabled && !financeEnabled) {
+    return {
+      error: "O PDV precisa do módulo Financeiro habilitado.",
+    };
+  }
 
   if (name.length < 2) {
     return { error: "O nome precisa ter ao menos 2 caracteres." };
@@ -146,6 +153,7 @@ export async function createClientAction(
       dbMode: dbMode === "shared" ? "shared" : "dedicated",
       dbUrlEncrypted,
       financeEnabled,
+      pdvEnabled,
     })
     .returning();
 
@@ -160,6 +168,7 @@ export async function createClientAction(
       address: tenant.address,
       dbMode: "dedicated",
       financeEnabled: tenant.financeEnabled,
+      pdvEnabled: tenant.pdvEnabled,
     });
   }
 
@@ -188,8 +197,14 @@ export async function updateClientAction(
   const phone = String(formData.get("phone") ?? "").trim() || null;
   const address = String(formData.get("address") ?? "").trim() || null;
   const financeEnabled = formData.get("financeEnabled") === "on";
+  const pdvEnabled = formData.get("pdvEnabled") === "on";
 
   if (!id) return { error: "Cliente não encontrado." };
+  if (pdvEnabled && !financeEnabled) {
+    return {
+      error: "O PDV precisa do módulo Financeiro habilitado.",
+    };
+  }
   if (name.length < 2) {
     return { error: "O nome precisa ter ao menos 2 caracteres." };
   }
@@ -220,6 +235,7 @@ export async function updateClientAction(
       phone,
       address,
       financeEnabled,
+      pdvEnabled,
       updatedAt: new Date(),
     })
     .where(eq(tenants.id, id));

@@ -124,6 +124,12 @@ export async function finalizeSaleAction(
         "O módulo Financeiro não está incluído no plano deste estabelecimento.",
     };
   }
+  if (!tenant.pdvEnabled) {
+    return {
+      error:
+        "O módulo Produtos e PDV não está incluído no plano deste estabelecimento.",
+    };
+  }
   const tenantDb = getTenantDb(tenant);
   const appointmentId = String(formData.get("appointmentId") ?? "").trim();
   const items = parseSaleItems(String(formData.get("items") ?? ""));
@@ -175,7 +181,7 @@ export async function finalizeSaleAction(
 
     revalidatePath("/dashboard/agendamentos");
     revalidatePath("/dashboard/financeiro");
-    revalidatePath("/dashboard/estoque");
+    revalidatePath("/dashboard/produtos");
     revalidatePath("/dashboard");
     redirect("/dashboard/pdv");
   }
@@ -220,13 +226,14 @@ export async function finalizeSaleAction(
   }
 
   revalidatePath("/dashboard/financeiro");
-  revalidatePath("/dashboard/estoque");
+  revalidatePath("/dashboard/produtos");
   revalidatePath("/dashboard");
   redirect("/dashboard/pdv");
 }
 
 export async function completeWithoutSaleAction(formData: FormData) {
   const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) redirect("/dashboard/agendamentos");
   const appointmentId = String(formData.get("appointmentId") ?? "");
   if (!appointmentId) redirect("/dashboard/agendamentos");
 

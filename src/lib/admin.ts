@@ -13,6 +13,7 @@ export type AdminTenantRow = {
   address: string | null;
   dbMode: "shared" | "dedicated";
   financeEnabled: boolean;
+  pdvEnabled: boolean;
   ownerEmail: string;
   createdAt: Date;
 };
@@ -28,6 +29,7 @@ export async function listAllTenants(): Promise<AdminTenantRow[]> {
       address: tenants.address,
       dbMode: tenants.dbMode,
       financeEnabled: tenants.financeEnabled,
+      pdvEnabled: tenants.pdvEnabled,
       ownerEmail: users.email,
       createdAt: tenants.createdAt,
     })

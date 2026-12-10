@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { products } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
@@ -37,6 +38,7 @@ const statusBadge: Record<StockStatus, { label: string; className: string }> = {
 
 export default async function StockPage() {
   const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) redirect("/dashboard");
   const tenantDb = getTenantDb(tenant);
   const rows = await tenantDb
     .select()
@@ -52,7 +54,7 @@ export default async function StockPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold">Estoque</h2>
+          <h2 className="text-2xl font-semibold">Produtos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {rows.length === 0
               ? "Nenhum produto cadastrado ainda."
@@ -62,7 +64,7 @@ export default async function StockPage() {
           </p>
         </div>
         <Link
-          href="/dashboard/estoque/novo"
+          href="/dashboard/produtos/novo"
           className="inline-flex h-9 shrink-0 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
         >
           Novo produto
@@ -79,7 +81,7 @@ export default async function StockPage() {
                 estoque.
               </p>
               <Link
-                href="/dashboard/estoque/novo"
+                href="/dashboard/produtos/novo"
                 className="mt-4 inline-flex h-9 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
               >
                 Cadastrar primeiro produto
@@ -144,7 +146,7 @@ export default async function StockPage() {
                       <TableCell className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
                           <Link
-                            href={`/dashboard/estoque/${product.id}/editar`}
+                            href={`/dashboard/produtos/${product.id}/editar`}
                             className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
                           >
                             Editar

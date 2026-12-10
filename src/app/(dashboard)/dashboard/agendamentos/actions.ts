@@ -8,6 +8,7 @@ import { getVisibleProfessional } from "@/lib/professionals";
 import { getTenantDb } from "@/lib/tenant-db";
 import { requireCurrentTenant } from "@/lib/auth";
 import { recordAppointmentIncome } from "@/lib/finance";
+import { shouldUsePdvFlow } from "@/lib/pdv";
 import { brtParts, parseBrDateTime } from "@/lib/timezone";
 
 export type AppointmentFormState = { error?: string } | null;
@@ -150,7 +151,7 @@ async function setAppointmentStatus(
     .set({ status, updatedAt: new Date() })
     .where(eq(appointments.id, id));
 
-  if (status === "completed" && tenant.financeEnabled) {
+  if (status === "completed" && shouldUsePdvFlow(tenant)) {
     revalidatePath("/dashboard/agendamentos");
     revalidatePath("/dashboard");
     redirect(`/dashboard/pdv?appointmentId=${id}`);

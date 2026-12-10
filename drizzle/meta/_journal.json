@@ -85,6 +85,13 @@
       "when": 1796903756482,
       "tag": "0012_wealthy_grey_gargoyle",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796909667337,
+      "tag": "0013_legal_ghost_rider",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { computeSaleTotals, parseSaleItems } from "@/lib/pdv";
+import {
+  computeSaleTotals,
+  parseSaleItems,
+  shouldUsePdvFlow,
+} from "@/lib/pdv";
 
 describe("parseSaleItems", () => {
   it("aceita uma lista válida de itens", () => {
@@ -101,5 +105,31 @@ describe("computeSaleTotals", () => {
       productsCents: 5980,
       totalCents: 5980,
     });
+  });
+});
+
+describe("shouldUsePdvFlow", () => {
+  it("usa o PDV quando Financeiro e PDV estão habilitados", () => {
+    expect(
+      shouldUsePdvFlow({ financeEnabled: true, pdvEnabled: true }),
+    ).toBe(true);
+  });
+
+  it("não usa o PDV quando só o Financeiro está habilitado", () => {
+    expect(
+      shouldUsePdvFlow({ financeEnabled: true, pdvEnabled: false }),
+    ).toBe(false);
+  });
+
+  it("não usa o PDV quando só o PDV está habilitado", () => {
+    expect(
+      shouldUsePdvFlow({ financeEnabled: false, pdvEnabled: true }),
+    ).toBe(false);
+  });
+
+  it("não usa o PDV quando nenhum módulo está habilitado", () => {
+    expect(
+      shouldUsePdvFlow({ financeEnabled: false, pdvEnabled: false }),
+    ).toBe(false);
   });
 });

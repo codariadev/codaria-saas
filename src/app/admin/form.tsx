@@ -15,6 +15,7 @@ export type AdminClientInitial = {
   address: string | null;
   dbMode: "shared" | "dedicated";
   financeEnabled: boolean;
+  pdvEnabled: boolean;
   ownerEmail: string;
 };
 
@@ -22,6 +23,7 @@ export type AdminClientPreset = {
   name: string;
   ownerEmail: string;
   financeEnabled: boolean;
+  pdvEnabled: boolean;
 };
 
 const inputClass =
@@ -70,6 +72,9 @@ export default function ClientForm({
   );
   const [financeEnabled, setFinanceEnabled] = useState(
     initial?.financeEnabled ?? preset?.financeEnabled ?? true,
+  );
+  const [pdvEnabled, setPdvEnabled] = useState(
+    initial?.pdvEnabled ?? preset?.pdvEnabled ?? false,
   );
 
   function syncSlug(nextName: string, nextLabel: string) {
@@ -347,7 +352,10 @@ export default function ClientForm({
             type="checkbox"
             name="financeEnabled"
             checked={financeEnabled}
-            onChange={(e) => setFinanceEnabled(e.target.checked)}
+            onChange={(e) => {
+              setFinanceEnabled(e.target.checked);
+              if (!e.target.checked) setPdvEnabled(false);
+            }}
             className="mt-0.5 size-4 accent-brand"
           />
           <span>
@@ -358,6 +366,34 @@ export default function ClientForm({
               Faz parte do plano contratado. Desmarcado, o cliente não vê o
               Financeiro nem os Relatórios.
             </span>
+          </span>
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            name="pdvEnabled"
+            checked={pdvEnabled}
+            disabled={!financeEnabled}
+            onChange={(e) => setPdvEnabled(e.target.checked)}
+            className="mt-0.5 size-4 accent-brand disabled:cursor-not-allowed disabled:opacity-40"
+          />
+          <span>
+            <span className="font-medium text-white">
+              Módulo Produtos e PDV
+            </span>
+            <span className="block text-xs text-gray-400">
+              Inclui o cadastro de produtos e o PDV (venda no balcão e no
+              fechamento do agendamento). Precisa do módulo Financeiro
+              habilitado, porque o PDV grava a receita nele.
+            </span>
+            {!financeEnabled && (
+              <span className="block text-xs text-amber-300">
+                Habilite o módulo Financeiro para incluir o PDV.
+              </span>
+            )}
           </span>
         </label>
       </div>

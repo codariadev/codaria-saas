@@ -67,6 +67,7 @@ export default async function DashboardLayout({
 
       currentTenantId={tenant?.id ?? userTenants[0].tenant.id}
       financeEnabled={tenant?.financeEnabled ?? false}
+      pdvEnabled={tenant?.pdvEnabled ?? false}
       logoutButton={logoutButton}
     >
       {children}

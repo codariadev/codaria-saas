@@ -1,17 +1,21 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireCurrentTenant } from "@/lib/auth";
 import ProductForm from "../form";
 import { createProductAction } from "../actions";
 
-export default function NewProductPage() {
+export default async function NewProductPage() {
+  const tenant = await requireCurrentTenant();
+  if (!tenant.pdvEnabled) redirect("/dashboard");
   return (
     <div className="space-y-6">
       <div>
         <Link
-          href="/dashboard/estoque"
+          href="/dashboard/produtos"
           className="text-sm text-muted-foreground hover:text-foreground"
         >
-          ← Voltar para estoque
+          ← Voltar para produtos
         </Link>
         <h2 className="mt-2 text-2xl font-semibold">Novo produto</h2>
         <p className="mt-1 text-sm text-muted-foreground">

@@ -1,0 +1,1 @@
+ALTER TABLE "tenants" ADD COLUMN "pdv_enabled" boolean DEFAULT false NOT NULL;

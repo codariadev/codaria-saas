@@ -21,7 +21,7 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Codaria SaaS",
   description:
-    "Gestão para barbearias e salões: agendamentos, clientes, profissionais, serviços, estoque e financeiro.",
+    "Gestão para barbearias e salões: agendamentos, clientes, profissionais, serviços, produtos e financeiro.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

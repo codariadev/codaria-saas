@@ -42,6 +42,7 @@ type ModalState =
       name: string;
       ownerEmail: string;
       financeEnabled: boolean;
+      pdvEnabled: boolean;
     }
   | { mode: "edit"; tenant: AdminTenantRow }
   | null;
@@ -137,6 +138,8 @@ export default function AdminClientList({
                         ownerEmail: client.ownerEmail,
                         financeEnabled:
                           client.branches[0]?.financeEnabled ?? true,
+                        pdvEnabled:
+                          client.branches[0]?.pdvEnabled ?? false,
                       })
                     }
                   >
@@ -168,6 +171,9 @@ export default function AdminClientList({
                     </TableHead>
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Financeiro
+                    </TableHead>
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                      Produtos e PDV
                     </TableHead>
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Criada em
@@ -213,6 +219,17 @@ export default function AdminClientList({
                           }
                         >
                           {branch.financeEnabled ? "Ativo" : "Não incluído"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden px-4 py-3 md:table-cell">
+                        <span
+                          className={
+                            branch.pdvEnabled
+                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
+                          }
+                        >
+                          {branch.pdvEnabled ? "Ativo" : "Não incluído"}
                         </span>
                       </TableCell>
                       <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
@@ -280,6 +297,7 @@ export default function AdminClientList({
                 name: modal.name,
                 ownerEmail: modal.ownerEmail,
                 financeEnabled: modal.financeEnabled,
+                pdvEnabled: modal.pdvEnabled,
               }}
               action={createClientAction}
               submitLabel="Criar filial"

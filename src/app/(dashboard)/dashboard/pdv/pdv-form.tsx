@@ -343,10 +343,10 @@ export default function PdvForm({
               <div className="px-4 py-12 text-center">
                 <p className="font-medium">Nenhum produto cadastrado</p>
                 <p className="mt-1 text-sm text-gray-400">
-                  Cadastre produtos no Estoque para vender aqui.
+                  Cadastre um produto para vender aqui.
                 </p>
                 <Link
-                  href="/dashboard/estoque/novo"
+                  href="/dashboard/produtos/novo"
                   className="mt-4 inline-flex h-9 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
                 >
                   Cadastrar produto
