@@ -4,13 +4,6 @@ import { destroySession } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
 
-/**
- * Layout da área do admin (o dono do SaaS).
- *
- * Diferente do layout do dashboard, aqui NÃO há contexto de
- * estabelecimento: o admin gerencia todos os clientes, então não
- * chamamos requireCurrentTenant() nem usamos o DashboardShell.
- */
 export default async function AdminLayout({
   children,
 }: {

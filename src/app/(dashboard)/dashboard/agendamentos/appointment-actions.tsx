@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { AppointmentStatus } from "@/db/schema";
@@ -11,11 +12,24 @@ import {
 export default function AppointmentActions({
   id,
   status,
+  salePending,
 }: {
   id: string;
   status: AppointmentStatus;
+  salePending?: boolean;
 }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+
+  if (status === "completed" && salePending) {
+    return (
+      <Link
+        href={`/dashboard/pdv?appointmentId=${id}`}
+        className="inline-flex h-7 items-center rounded-lg px-2.5 text-[0.8rem] font-medium text-amber-300 hover:bg-amber-400/10 hover:text-amber-200"
+      >
+        Abrir PDV
+      </Link>
+    );
+  }
 
   if (status !== "scheduled") return null;
 

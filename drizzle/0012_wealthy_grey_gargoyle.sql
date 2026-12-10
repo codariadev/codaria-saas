@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "transactions_appointment_id_unique" ON "transactions" USING btree ("appointment_id");

@@ -21,7 +21,9 @@ import ClientForm, { type AdminClientInitial } from "./form";
 import {
   createClientAction,
   deleteClientAction,
+  syncClientDbAction,
   updateClientAction,
+  type SyncDbState,
 } from "./actions";
 import type { AdminTenantRow } from "@/lib/admin";
 import { formatBrDate } from "@/lib/timezone";
@@ -51,6 +53,10 @@ export default function AdminClientList({
 }) {
   const [modal, setModal] = useState<ModalState>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [syncingKey, setSyncingKey] = useState<string | null>(null);
+  const [syncResult, setSyncResult] = useState<Record<string, SyncDbState>>(
+    {},
+  );
   const open = modal !== null;
 
   async function handleDelete(branchId: string) {
@@ -60,6 +66,13 @@ export default function AdminClientList({
     }
     setConfirmDeleteId(null);
     await deleteClientAction(branchId);
+  }
+
+  async function handleSync(clientKey: string, branchId: string) {
+    setSyncingKey(clientKey);
+    const result = await syncClientDbAction(branchId);
+    setSyncResult((prev) => ({ ...prev, [clientKey]: result }));
+    setSyncingKey(null);
   }
 
   const title =
@@ -101,22 +114,47 @@ export default function AdminClientList({
                     {client.branches.length === 1 ? "filial" : "filiais"}
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setModal({
-                      mode: "create-branch",
-                      name: client.name,
-                      ownerEmail: client.ownerEmail,
-                      financeEnabled:
-                        client.branches[0]?.financeEnabled ?? true,
-                    })
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={syncingKey === client.key}
+                    onClick={() =>
+                      handleSync(client.key, client.branches[0]?.id ?? "")
+                    }
+                  >
+                    {syncingKey === client.key
+                      ? "Sincronizando…"
+                      : "Sincronizar banco"}
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() =>
+                      setModal({
+                        mode: "create-branch",
+                        name: client.name,
+                        ownerEmail: client.ownerEmail,
+                        financeEnabled:
+                          client.branches[0]?.financeEnabled ?? true,
+                      })
+                    }
+                  >
+                    + Nova filial
+                  </Button>
+                </div>
+              </div>
+              {syncResult[client.key] && (
+                <p
+                  className={
+                    syncResult[client.key]?.ok
+                      ? "mt-3 text-sm text-emerald-300"
+                      : "mt-3 text-sm text-red-300"
                   }
                 >
-                  + Nova filial
-                </Button>
-              </div>
+                  {syncResult[client.key]?.message}
+                </p>
+              )}
             </CardHeader>
             <CardContent className="p-0">
               <Table className="w-full text-sm">

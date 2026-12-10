@@ -8,12 +8,15 @@ import { db } from "@/db";
 import { memberships, tenants } from "@/db/schema";
 import { createUser, getUserByEmail } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin";
-import { encryptText } from "@/lib/encryption";
+import { decryptText, encryptText } from "@/lib/encryption";
 import { getTenantDb } from "@/lib/tenant-db";
 import {
+  ensureMigrationsBaseline,
+  listMissingTables,
   migrateTenantDb,
   provisionDatabase,
   testConnection,
+  type BaselineResult,
 } from "@/lib/neon";
 
 export type AdminClientFormState = {
@@ -243,4 +246,65 @@ export async function deleteClientAction(tenantId: string): Promise<void> {
 
   revalidatePath("/admin");
   redirect("/admin");
+}
+
+export type SyncDbState = { ok: boolean; message: string };
+
+function baselineSummary(baseline: BaselineResult): string {
+  if (baseline.status === "already-tracked") {
+    return `diário já estava em dia (${baseline.total} migrations registradas)`;
+  }
+  if (baseline.status === "baselined") {
+    return `${baseline.registered} de ${baseline.total} migrations registradas no diário`;
+  }
+  return `tabelas faltando antes da sincronização: ${baseline.missingTables.join(", ")}`;
+}
+
+export async function syncClientDbAction(
+  tenantId: string,
+): Promise<SyncDbState> {
+  await requireAdmin();
+
+  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
+  if (!tenant) {
+    return { ok: false, message: "Cliente não encontrado." };
+  }
+
+  try {
+    let databaseUrl: string;
+    let label: string;
+    if (tenant.dbMode === "dedicated") {
+      if (!tenant.dbUrlEncrypted) {
+        return { ok: false, message: "Cliente dedicado sem conexão configurada." };
+      }
+      databaseUrl = decryptText(tenant.dbUrlEncrypted);
+      label = "dedicado do cliente";
+    } else {
+      const controlUrl = process.env.DATABASE_URL;
+      if (!controlUrl) {
+        return { ok: false, message: "DATABASE_URL não configurada no servidor." };
+      }
+      databaseUrl = controlUrl;
+      label = "compartilhado (controle)";
+    }
+    const baseline = await ensureMigrationsBaseline(databaseUrl);
+    await migrateTenantDb(databaseUrl);
+    const stillMissing = await listMissingTables(databaseUrl);
+    if (stillMissing.length > 0) {
+      return {
+        ok: false,
+        message: `O migrator rodou, mas estas tabelas continuam faltando no banco ${label}: ${stillMissing.join(", ")}. Rode pnpm db:push e clique de novo. (baseline: ${baselineSummary(baseline)})`,
+      };
+    }
+    return {
+      ok: true,
+      message: `Banco ${label} atualizado com as migrations mais recentes. (baseline: ${baselineSummary(baseline)})`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error ? err.message : "Falha ao aplicar as migrations.",
+    };
+  }
 }

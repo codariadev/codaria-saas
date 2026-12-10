@@ -1,8 +1,6 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// A home do dashboard não tem tabela: o esqueleto espelha o layout
-// real dela — cabeçalho, 3 cards de resumo e os 4 cards de módulos.
 export default function Loading() {
   return (
     <div className="space-y-6">

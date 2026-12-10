@@ -12,6 +12,7 @@ import {
   Package,
   Scissors,
   Settings,
+  ShoppingCart,
   Users,
   Wallet,
   X,
@@ -34,6 +35,12 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
   { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
   { label: "Estoque", href: "/dashboard/estoque", icon: Package },
+  {
+    label: "PDV",
+    href: "/dashboard/pdv",
+    icon: ShoppingCart,
+    requiresFinance: true,
+  },
   {
     label: "Financeiro",
     href: "/dashboard/financeiro",

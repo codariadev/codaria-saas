@@ -150,6 +150,12 @@ async function setAppointmentStatus(
     .set({ status, updatedAt: new Date() })
     .where(eq(appointments.id, id));
 
+  if (status === "completed" && tenant.financeEnabled) {
+    revalidatePath("/dashboard/agendamentos");
+    revalidatePath("/dashboard");
+    redirect(`/dashboard/pdv?appointmentId=${id}`);
+  }
+
   if (status === "completed") {
     await recordAppointmentIncome(tenant, id);
   }

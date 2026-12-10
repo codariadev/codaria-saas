@@ -120,12 +120,20 @@ function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
               >
                 {STATUS_LABEL[appointment.status]}
               </span>
+              {appointment.salePending && (
+                <p className="mt-1">
+                  <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+                    Venda pendente
+                  </span>
+                </p>
+              )}
             </TableCell>
             <TableCell className="px-4 py-3">
               <div className="flex items-center justify-end gap-1">
                 <AppointmentActions
                   id={appointment.id}
                   status={appointment.status}
+                  salePending={appointment.salePending}
                 />
               </div>
             </TableCell>

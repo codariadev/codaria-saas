@@ -1,12 +1,10 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "@/db/schema";
 
-/**
- * Testa se uma conexão Postgres responde. Não joga erro para cima:
- * devolve false quando não conecta (senha/host errados, banco fora).
- */
 export async function testConnection(databaseUrl: string): Promise<boolean> {
   const sql = postgres(databaseUrl, { max: 1, connect_timeout: 5 });
   try {
@@ -19,16 +17,6 @@ export async function testConnection(databaseUrl: string): Promise<boolean> {
   }
 }
 
-/**
- * Aplica o schema (migrations do Drizzle) num banco de cliente.
- * Usado ao criar um cliente dedicado: o banco chega vazio e precisa
- * das tabelas (services, professionals, clients, appointments...).
- *
- * `migrationsFolder` é relativo à raiz do projeto (de onde roda o
- * `next dev` / `pnpm`). Na Vercel, a pasta `drizzle/` precisa estar
- * disponível em runtime — se não estiver, a migration roda por
- * script (`drizzle-kit push` com o DATABASE_URL do cliente).
- */
 export async function migrateTenantDb(databaseUrl: string): Promise<void> {
   const client = postgres(databaseUrl, { max: 1 });
   try {
@@ -130,4 +118,99 @@ export async function provisionDatabase(
   url.password = role.password;
   url.pathname = `/${databaseName}`;
   return url.toString();
+}
+
+const EXPECTED_TABLES = [
+  "tenants",
+  "users",
+  "memberships",
+  "services",
+  "professionals",
+  "clients",
+  "appointments",
+  "transactions",
+  "products",
+];
+
+export type BaselineResult = {
+  status: "already-tracked" | "baselined" | "fresh";
+  registered: number;
+  total: number;
+  missingTables: string[];
+};
+
+async function findMissingTables(sql: postgres.Sql): Promise<string[]> {
+  const [check] = await sql`
+    SELECT
+      to_regclass('public.tenants') AS tenants,
+      to_regclass('public.users') AS users,
+      to_regclass('public.memberships') AS memberships,
+      to_regclass('public.services') AS services,
+      to_regclass('public.professionals') AS professionals,
+      to_regclass('public.clients') AS clients,
+      to_regclass('public.appointments') AS appointments,
+      to_regclass('public.transactions') AS transactions,
+      to_regclass('public.products') AS products
+  `;
+  return EXPECTED_TABLES.filter((table) => check[table] === null);
+}
+
+export async function listMissingTables(
+  databaseUrl: string,
+): Promise<string[]> {
+  const client = postgres(databaseUrl, { max: 1 });
+  try {
+    return await findMissingTables(client);
+  } finally {
+    await client.end();
+  }
+}
+
+export async function ensureMigrationsBaseline(
+  databaseUrl: string,
+): Promise<BaselineResult> {
+  const client = postgres(databaseUrl, { max: 1 });
+  try {
+    await client`CREATE SCHEMA IF NOT EXISTS "drizzle"`;
+    await client`CREATE TABLE IF NOT EXISTS "drizzle"."__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`;
+    await client`DELETE FROM "drizzle"."__drizzle_migrations" WHERE created_at IS NULL`;
+    const journal = JSON.parse(
+      readFileSync("./drizzle/meta/_journal.json", "utf8"),
+    ) as {
+      entries: { tag: string; when: number }[];
+    };
+    if (journal.entries.length === 0) {
+      throw new Error(
+        "Journal de migrations vazio em ./drizzle/meta/_journal.json",
+      );
+    }
+    const rows =
+      await client`SELECT hash, created_at FROM "drizzle"."__drizzle_migrations"`;
+    const tracked = new Set(rows.map((row) => Number(row.created_at)));
+    const missingEntries = journal.entries.filter(
+      (entry) => !tracked.has(entry.when),
+    );
+    const missingTables = await findMissingTables(client);
+    if (missingTables.length > 0) {
+      return {
+        status: "fresh",
+        registered: 0,
+        total: journal.entries.length,
+        missingTables,
+      };
+    }
+    for (const entry of missingEntries) {
+      const sqlText = readFileSync(`./drizzle/${entry.tag}.sql`, "utf8");
+      const hash = createHash("sha256").update(sqlText).digest("hex");
+      await client`INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES (${hash}, ${entry.when})`;
+    }
+    return {
+      status: missingEntries.length > 0 ? "baselined" : "already-tracked",
+      registered: missingEntries.length,
+      total: journal.entries.length,
+      missingTables: [],
+    };
+  } finally {
+    await client.end();
+  }
 }

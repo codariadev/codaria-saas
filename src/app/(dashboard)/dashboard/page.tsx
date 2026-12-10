@@ -34,6 +34,7 @@ import {
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
+  console.log(user);
   const tenant = await getCurrentTenant();
 
   let teamCount: number | null = null;
@@ -153,7 +154,7 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold">
-          Olá, {user?.name ?? user?.email ?? "bem-vindo"}
+          Olá, {user?.name ?? tenant?.name ?? "bem-vindo"}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {tenant
@@ -238,16 +239,18 @@ export default async function DashboardPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           Números reais do estabelecimento atual — nada aqui é inventado.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {modules.map((module) => {
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+          {modules.map((module, index) => {
             const Icon = module.icon;
+            const lastRowHasTwo = modules.length % 3 === 2;
+            const isLastRowPair = lastRowHasTwo && index >= modules.length - 2;
+            const spanClass = isLastRowPair ? "lg:col-span-3" : "lg:col-span-2";
 
             const card = (
               <Card className="h-full border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <Icon className="size-5 text-gray-400" />
-                    
                   </div>
                   <CardTitle className="mt-2">{module.title}</CardTitle>
                 </CardHeader>
@@ -260,11 +263,19 @@ export default async function DashboardPage() {
             );
 
             if (!module.href) {
-              return <div key={module.title}>{card}</div>;
+              return (
+                <div key={module.title} className={spanClass}>
+                  {card}
+                </div>
+              );
             }
 
             return (
-              <Link key={module.title} href={module.href} className="block">
+              <Link
+                key={module.title}
+                href={module.href}
+                className={`block ${spanClass}`}
+              >
                 {card}
               </Link>
             );

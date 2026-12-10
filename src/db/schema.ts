@@ -199,5 +199,6 @@ export const transactions = pgTable(
     commissionCents: integer("commission_cents"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
-  }
+  },
+  (t) => [uniqueIndex("transactions_appointment_id_unique").on(t.appointmentId)],
 )

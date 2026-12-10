@@ -1,6 +1,6 @@
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { getTenantDb, type TenantDbRef } from "@/lib/tenant-db";
-import { appointments, AppointmentStatus, clients, professionals, services } from "@/db/schema";
+import { appointments, AppointmentStatus, clients, professionals, services, transactions } from "@/db/schema";
 
 export type AppointmentRow = {
     id: string;
@@ -8,6 +8,7 @@ export type AppointmentRow = {
     endsAt: Date;
     status: AppointmentStatus;
     notes: string | null;
+    salePending: boolean;
     client: { id: string; name: string; phone: string | null };
     professional: { id: string; name: string };
     service: {
@@ -17,6 +18,47 @@ export type AppointmentRow = {
         durationMinutes: number;
     };
 };
+
+export type SaleAppointment = {
+    id: string;
+    status: AppointmentStatus;
+    startsAt: Date;
+    clientName: string;
+    serviceName: string;
+    servicePriceCents: number;
+    professionalId: string;
+    professionalName: string;
+};
+
+export async function getSaleAppointment(
+    tenant: TenantDbRef,
+    appointmentId: string,
+): Promise<SaleAppointment | null> {
+    const tenantDb = getTenantDb(tenant);
+    const [row] = await tenantDb
+        .select({
+            id: appointments.id,
+            status: appointments.status,
+            startsAt: appointments.startsAt,
+            clientName: clients.name,
+            serviceName: services.name,
+            servicePriceCents: services.priceCents,
+            professionalId: professionals.id,
+            professionalName: professionals.name,
+        })
+        .from(appointments)
+        .innerJoin(clients, eq(appointments.clientId, clients.id))
+        .innerJoin(professionals, eq(appointments.professionalId, professionals.id))
+        .innerJoin(services, eq(appointments.serviceId, services.id))
+        .where(
+            and(
+                eq(appointments.id, appointmentId),
+                eq(appointments.tenantId, tenant.id),
+            ),
+        );
+    if (!row) return null;
+    return { ...row, status: row.status as AppointmentStatus };
+}
 
 export async function listAppointments(
     tenant: TenantDbRef,
@@ -62,8 +104,28 @@ export async function listAppointments(
         )
         .orderBy(asc(appointments.startsAt));
 
+    const completedIds = rows
+        .filter((row) => row.status === "completed")
+        .map((row) => row.id);
+    const soldIds = new Set<string>();
+    if (completedIds.length > 0) {
+        const sold = await tenantDb
+            .select({ appointmentId: transactions.appointmentId })
+            .from(transactions)
+            .where(
+                and(
+                    eq(transactions.tenantId, tenantId),
+                    inArray(transactions.appointmentId, completedIds),
+                ),
+            );
+        for (const row of sold) {
+            if (row.appointmentId) soldIds.add(row.appointmentId);
+        }
+    }
+
     return rows.map((row) => ({
         ...row,
         status: row.status as AppointmentStatus,
+        salePending: row.status === "completed" && !soldIds.has(row.id),
     }));
 }

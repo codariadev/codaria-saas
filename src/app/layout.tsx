@@ -12,7 +12,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Padrão visual do app (o mesmo do login): Poppins como fonte principal.
 const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],

@@ -7,11 +7,16 @@ import {
   tenants,
   transactions,
 } from "@/db/schema";
+import type { db } from "@/db";
 import { getTenantDb } from "@/lib/tenant-db";
 import { listVisibleProfessionals } from "@/lib/professionals";
 import { monthRangeBrt } from "@/lib/timezone";
 
 export type TenantRow = typeof tenants.$inferSelect;
+
+type FinanceExecutor =
+  | typeof db
+  | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export { formatCents } from "@/lib/money";
 
@@ -303,16 +308,27 @@ export async function recordAppointmentIncome(
   tenant: TenantRow,
   appointmentId: string,
 ): Promise<void> {
-  if (!tenant.financeEnabled) return;
-  const tenantDb = getTenantDb(tenant);
+  await recordAppointmentIncomeWithDb(
+    getTenantDb(tenant),
+    tenant,
+    appointmentId,
+  );
+}
 
-  const [already] = await tenantDb
+export async function recordAppointmentIncomeWithDb(
+  executor: FinanceExecutor,
+  tenant: TenantRow,
+  appointmentId: string,
+): Promise<void> {
+  if (!tenant.financeEnabled) return;
+
+  const [already] = await executor
     .select({ id: transactions.id })
     .from(transactions)
     .where(eq(transactions.appointmentId, appointmentId));
   if (already) return;
 
-  const [row] = await tenantDb
+  const [row] = await executor
     .select({
       id: appointments.id,
       startsAt: appointments.startsAt,
@@ -345,7 +361,7 @@ export async function recordAppointmentIncome(
       )
     : { commissionPercent: 0, commissionCents: 0 };
 
-  await tenantDb.insert(transactions).values({
+  await executor.insert(transactions).values({
     tenantId: tenant.id,
     type: "income",
     amountCents: row.priceCents,
