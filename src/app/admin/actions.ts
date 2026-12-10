@@ -492,6 +492,7 @@ export async function createImplementationChargeAction(
       payerEmail: ownerEmail,
       backUrl: `${baseUrl}/dashboard/cobranca`,
       notificationUrl: `${baseUrl}/api/mercadopago/webhook`,
+      maxInstallments: 3,
     });
     revalidatePath("/admin");
     return {

@@ -126,6 +126,7 @@ export async function createCheckoutOrder(input: {
   payerEmail: string | null;
   backUrl: string;
   notificationUrl: string;
+  maxInstallments?: number;
 }): Promise<{ id: string; checkoutUrl: string }> {
   const order = new Order(mercadopagoClient());
   const amount = (input.amountCents / 100).toFixed(2);
@@ -154,6 +155,9 @@ export async function createCheckoutOrder(input: {
           pending_url: `${input.backUrl}?pagamento=pendente`,
           auto_return: "approved",
         },
+        ...(input.maxInstallments
+          ? { payment_method: { max_installments: input.maxInstallments } }
+          : {}),
       },
     },
     requestOptions: { idempotencyKey: input.externalReference },

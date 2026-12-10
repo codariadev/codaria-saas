@@ -1,9 +1,23 @@
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  createCheckoutOrder,
   parseWebhookNotification,
   verifyWebhookSignature,
 } from "@/lib/mercadopago";
+
+const { mockOrderCreate } = vi.hoisted(() => {
+  return { mockOrderCreate: vi.fn() };
+});
+
+vi.mock("mercadopago", () => ({
+  default: vi.fn(),
+  Order: class {
+    create = mockOrderCreate;
+  },
+  Payment: vi.fn(),
+  PreApproval: vi.fn(),
+}));
 
 const SECRET = "segredo-de-teste-do-webhook";
 const DATA_ID = "12345678901";
@@ -123,6 +137,55 @@ describe("verifyWebhookSignature", () => {
         secret: SECRET,
       }),
     ).toBe(false);
+  });
+});
+
+describe("createCheckoutOrder", () => {
+  beforeEach(() => {
+    process.env.MERCADO_PAGO_ACCESS_TOKEN = "token-de-teste";
+    mockOrderCreate.mockResolvedValue({
+      id: "ORDTESTE123",
+      checkout_url:
+        "https://www.mercadopago.com/checkout/v1/redirect?order_id=ORDTESTE123",
+    });
+  });
+
+  afterEach(() => {
+    delete process.env.MERCADO_PAGO_ACCESS_TOKEN;
+    vi.clearAllMocks();
+  });
+
+  it("inclui max_installments 3 no pedido quando informado", async () => {
+    const result = await createCheckoutOrder({
+      title: "Taxa de implementação",
+      amountCents: 150000,
+      externalReference: "cobranca-123",
+      payerEmail: "comprador@teste.com",
+      backUrl: "https://exemplo.com/dashboard/cobranca",
+      notificationUrl: "https://exemplo.com/api/mercadopago/webhook",
+      maxInstallments: 3,
+    });
+    expect(result).toEqual({
+      id: "ORDTESTE123",
+      checkoutUrl:
+        "https://www.mercadopago.com/checkout/v1/redirect?order_id=ORDTESTE123",
+    });
+    expect(mockOrderCreate).toHaveBeenCalledTimes(1);
+    const body = mockOrderCreate.mock.calls[0][0].body;
+    expect(body.config.payment_method).toEqual({ max_installments: 3 });
+  });
+
+  it("não inclui payment_method no config quando maxInstallments não é informado", async () => {
+    await createCheckoutOrder({
+      title: "Mensalidade — Essencial",
+      amountCents: 20000,
+      externalReference: "cobranca-456",
+      payerEmail: "comprador@teste.com",
+      backUrl: "https://exemplo.com/dashboard/cobranca",
+      notificationUrl: "https://exemplo.com/api/mercadopago/webhook",
+    });
+    const body = mockOrderCreate.mock.calls[0][0].body;
+    expect(body.config).not.toHaveProperty("payment_method");
   });
 });
 
