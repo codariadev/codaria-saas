@@ -128,6 +128,24 @@ export const clients = pgTable(
   (t) => [index("clients_tenant_id_idx").on(t.tenantId)],
 );
 
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    quantity: integer("quantity").notNull().default(0),
+    costCents: integer("cost_cents").notNull().default(0),
+    priceCents: integer("price_cents").notNull().default(0),
+    minQuantity: integer("min_quantity").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("products_tenant_id_idx").on(t.tenantId)],
+);
+
 export type AppointmentStatus = "scheduled" | "completed" | "cancelled";
 
 

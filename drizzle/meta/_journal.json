@@ -71,6 +71,13 @@
       "when": 1796837976825,
       "tag": "0010_public_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796900326673,
+      "tag": "0011_romantic_sunspot",
+      "breakpoints": true
     }
   ]
 }

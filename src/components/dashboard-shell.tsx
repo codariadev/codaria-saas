@@ -33,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Clientes", href: "/dashboard/clientes", icon: Users },
   { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
   { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
-  { label: "Estoque", icon: Package, soon: true },
+  { label: "Estoque", href: "/dashboard/estoque", icon: Package },
   {
     label: "Financeiro",
     href: "/dashboard/financeiro",
