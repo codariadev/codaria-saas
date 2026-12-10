@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import {
@@ -6,6 +7,7 @@ import {
   getCurrentUser,
   getUserTenants,
 } from "@/lib/auth";
+import { isBillingBlocked } from "@/lib/billing";
 import { Button } from "@/components/ui/button";
 import DashboardShell from "@/components/dashboard-shell";
 
@@ -35,6 +37,17 @@ export default async function DashboardLayout({
   }
 
   const tenant = await getCurrentTenant();
+
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  if (
+    tenant &&
+    pathname !== "" &&
+    pathname !== "/dashboard/cobranca" &&
+    !pathname.startsWith("/dashboard/cobranca/") &&
+    (await isBillingBlocked(tenant))
+  ) {
+    redirect("/dashboard/cobranca");
+  }
 
   async function logout() {
     "use server";

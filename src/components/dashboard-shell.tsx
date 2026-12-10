@@ -7,6 +7,7 @@ import {
   BarChart3,
   CalendarDays,
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
   Menu,
   Package,
@@ -27,6 +28,7 @@ type NavItem = {
   soon?: boolean;
   requiresFinance?: boolean;
   requiresPdv?: boolean;
+  requiresOwner?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -54,6 +56,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: BarChart3,
     requiresFinance: true,
   },
+  {
+    label: "Cobrança",
+    href: "/dashboard/cobranca",
+    icon: CreditCard,
+    requiresOwner: true,
+  },
   { label: "Configurações", href: "/dashboard/configuracoes", icon: Settings },
 ];
 
@@ -63,6 +71,7 @@ function SidebarContent({
   currentTenantId,
   financeEnabled,
   pdvEnabled,
+  isOwner,
   onNavigate,
 }: {
   tenantName: string | null;
@@ -70,6 +79,7 @@ function SidebarContent({
   currentTenantId: string;
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  isOwner: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -116,6 +126,7 @@ function SidebarContent({
         {NAV_ITEMS.map((item) => {
           if (item.requiresFinance && !financeEnabled) return null;
           if (item.requiresPdv && !pdvEnabled) return null;
+          if (item.requiresOwner && !isOwner) return null;
 
           const Icon = item.icon;
           const isActive = item.href === pathname;
@@ -186,6 +197,9 @@ export default function DashboardShell({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const initials = (userName ?? userEmail).slice(0, 2).toUpperCase();
+  const isOwner =
+    tenants.find((tenant) => tenant.id === currentTenantId)?.role ===
+    "owner";
 
   return (
     <div className="min-h-screen">
@@ -196,6 +210,7 @@ export default function DashboardShell({
           currentTenantId={currentTenantId}
           financeEnabled={financeEnabled}
           pdvEnabled={pdvEnabled}
+          isOwner={isOwner}
         />
       </aside>
 
@@ -221,6 +236,7 @@ export default function DashboardShell({
               currentTenantId={currentTenantId}
               financeEnabled={financeEnabled}
               pdvEnabled={pdvEnabled}
+              isOwner={isOwner}
               onNavigate={() => setMenuOpen(false)}
             />
           </aside>

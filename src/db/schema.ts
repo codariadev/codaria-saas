@@ -8,6 +8,7 @@ import {
   integer,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 
 export const tenants = pgTable("tenants", {
@@ -23,6 +24,10 @@ export const tenants = pgTable("tenants", {
   pdvEnabled: boolean("pdv_enabled").default(false).notNull(),
   commissionEnabled: boolean("commission_enabled").default(true).notNull(),
   commissionMode: text("commission_mode").notNull().default("single"),
+  plan: text("plan").notNull().default("essencial"),
+  whatsappEnabled: boolean("whatsapp_enabled").default(false).notNull(),
+  billingMethod: text("billing_method").notNull().default("manual"),
+  mercadoPagoPreapprovalId: text("mercado_pago_preapproval_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -203,3 +208,30 @@ export const transactions = pgTable(
   },
   (t) => [uniqueIndex("transactions_appointment_id_unique").on(t.appointmentId)],
 )
+
+export const billingPayments = pgTable(
+  "billing_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    method: text("method").notNull(),
+    status: text("status").notNull().default("pending"),
+    mercadoPagoId: text("mercado_pago_id"),
+    dueDate: timestamp("due_date").notNull(),
+    paidAt: timestamp("paid_at"),
+    description: text("description").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("billing_payments_tenant_id_idx").on(t.tenantId),
+    index("billing_payments_status_idx").on(t.status),
+    uniqueIndex("billing_payments_monthly_cycle_unique")
+      .on(t.tenantId, t.kind, t.dueDate)
+      .where(sql`kind = 'monthly'`),
+  ],
+);

@@ -3,9 +3,9 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { memberships, tenants } from "@/db/schema";
+import { billingPayments, memberships, tenants, users } from "@/db/schema";
 import { createUser, getUserByEmail } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin";
 import { decryptText, encryptText } from "@/lib/encryption";
@@ -18,11 +18,83 @@ import {
   testConnection,
   type BaselineResult,
 } from "@/lib/neon";
+import { parsePriceToCents } from "@/lib/money";
+import { formatBrDate, startOfDayBrt } from "@/lib/timezone";
+import {
+  cancelPreapproval,
+  createCheckoutOrder,
+  getAppBaseUrl,
+} from "@/lib/mercadopago";
 
 export type AdminClientFormState = {
   error?: string;
   tempPassword?: string;
 } | null;
+
+export type ImplementationChargeState = {
+  error?: string;
+  checkoutUrl?: string;
+  amountCents?: number;
+  dueDate?: string;
+} | null;
+
+function parseBillingFields(formData: FormData): {
+  plan: "essencial" | "profissional";
+  whatsappEnabled: boolean;
+  billingMethod: "manual" | "recorrente";
+} {
+  const planRaw = String(formData.get("plan") ?? "essencial");
+  const plan: "essencial" | "profissional" =
+    planRaw === "profissional" ? "profissional" : "essencial";
+  const methodRaw = String(formData.get("billingMethod") ?? "manual");
+  const billingMethod: "manual" | "recorrente" =
+    methodRaw === "recorrente" ? "recorrente" : "manual";
+  const whatsappEnabled = formData.get("whatsappEnabled") === "on";
+  return { plan, whatsappEnabled, billingMethod };
+}
+
+function parseBrDate(raw: string): Date | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const dayNum = Number(day);
+  const monthNum = Number(month);
+  const yearNum = Number(year);
+  if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) {
+    return null;
+  }
+  const lastDay = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+  if (dayNum > lastDay) return null;
+  return startOfDayBrt(yearNum, monthNum, dayNum);
+}
+
+async function cancelPreapprovalIfBillingChanged(
+  tenant: typeof tenants.$inferSelect,
+  next: {
+    plan: string;
+    whatsappEnabled: boolean;
+    billingMethod: string;
+  },
+): Promise<void> {
+  if (!tenant.mercadoPagoPreapprovalId) {
+    return;
+  }
+  const changed =
+    next.plan !== tenant.plan ||
+    next.whatsappEnabled !== tenant.whatsappEnabled ||
+    next.billingMethod !== tenant.billingMethod;
+  if (!changed) {
+    return;
+  }
+  try {
+    await cancelPreapproval(tenant.mercadoPagoPreapprovalId);
+  } catch (error) {
+    console.error(
+      "Falha ao cancelar assinatura antiga no Mercado Pago:",
+      error,
+    );
+  }
+}
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,6 +122,7 @@ export async function createClientAction(
   const databaseUrl = String(formData.get("databaseUrl") ?? "").trim();
   const financeEnabled = formData.get("financeEnabled") === "on";
   const pdvEnabled = formData.get("pdvEnabled") === "on";
+  const billing = parseBillingFields(formData);
 
   if (pdvEnabled && !financeEnabled) {
     return {
@@ -154,6 +227,9 @@ export async function createClientAction(
       dbUrlEncrypted,
       financeEnabled,
       pdvEnabled,
+      plan: billing.plan,
+      whatsappEnabled: billing.whatsappEnabled,
+      billingMethod: billing.billingMethod,
     })
     .returning();
 
@@ -169,6 +245,9 @@ export async function createClientAction(
       dbMode: "dedicated",
       financeEnabled: tenant.financeEnabled,
       pdvEnabled: tenant.pdvEnabled,
+      plan: tenant.plan,
+      whatsappEnabled: tenant.whatsappEnabled,
+      billingMethod: tenant.billingMethod,
     });
   }
 
@@ -198,6 +277,7 @@ export async function updateClientAction(
   const address = String(formData.get("address") ?? "").trim() || null;
   const financeEnabled = formData.get("financeEnabled") === "on";
   const pdvEnabled = formData.get("pdvEnabled") === "on";
+  const billing = parseBillingFields(formData);
 
   if (!id) return { error: "Cliente não encontrado." };
   if (pdvEnabled && !financeEnabled) {
@@ -225,6 +305,12 @@ export async function updateClientAction(
     return { error: "Já existe outro estabelecimento com esse slug." };
   }
 
+  const hadPreapproval = Boolean(tenant.mercadoPagoPreapprovalId);
+  const billingChanged =
+    billing.plan !== tenant.plan ||
+    billing.whatsappEnabled !== tenant.whatsappEnabled ||
+    billing.billingMethod !== tenant.billingMethod;
+  await cancelPreapprovalIfBillingChanged(tenant, billing);
 
   await db
     .update(tenants)
@@ -236,6 +322,13 @@ export async function updateClientAction(
       address,
       financeEnabled,
       pdvEnabled,
+      plan: billing.plan,
+      whatsappEnabled: billing.whatsappEnabled,
+      billingMethod: billing.billingMethod,
+      mercadoPagoPreapprovalId:
+        hadPreapproval && billingChanged
+          ? null
+          : tenant.mercadoPagoPreapprovalId,
       updatedAt: new Date(),
     })
     .where(eq(tenants.id, id));
@@ -321,6 +414,102 @@ export async function syncClientDbAction(
       ok: false,
       message:
         err instanceof Error ? err.message : "Falha ao aplicar as migrations.",
+    };
+  }
+}
+
+export async function createImplementationChargeAction(
+  _prevState: ImplementationChargeState,
+  formData: FormData,
+): Promise<ImplementationChargeState> {
+  await requireAdmin();
+
+  const tenantId = String(formData.get("tenantId") ?? "");
+  const amountCents = parsePriceToCents(
+    String(formData.get("amount") ?? ""),
+  );
+  const dueDateRaw = String(formData.get("dueDate") ?? "");
+  const description = String(formData.get("description") ?? "").trim();
+
+  if (!tenantId) {
+    return { error: "Cliente não informado." };
+  }
+  if (!amountCents || amountCents <= 0) {
+    return { error: "Informe um valor válido, maior que zero." };
+  }
+  if (description.length < 2) {
+    return { error: "Informe uma descrição para a cobrança." };
+  }
+  const dueDate = parseBrDate(dueDateRaw);
+  if (!dueDate) {
+    return { error: "Vencimento inválido. Use o formato DD/MM/AAAA." };
+  }
+
+  const [tenant] = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
+  if (!tenant) {
+    return { error: "Cliente não encontrado." };
+  }
+
+  const [ownerRow] = await db
+    .select({ email: users.email })
+    .from(users)
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.userId, users.id),
+        eq(memberships.tenantId, tenant.id),
+        eq(memberships.role, "owner"),
+      ),
+    )
+    .limit(1);
+  const ownerEmail = ownerRow?.email ?? null;
+
+  const [inserted] = await db
+    .insert(billingPayments)
+    .values({
+      tenantId: tenant.id,
+      kind: "implementation",
+      amountCents,
+      method: tenant.billingMethod,
+      status: "pending",
+      dueDate,
+      description,
+    })
+    .returning({ id: billingPayments.id });
+  if (!inserted) {
+    return { error: "Não consegui criar a cobrança. Tente de novo." };
+  }
+
+  try {
+    const baseUrl = getAppBaseUrl();
+    const order = await createCheckoutOrder({
+      title: description,
+      amountCents,
+      externalReference: inserted.id,
+      payerEmail: ownerEmail,
+      backUrl: `${baseUrl}/dashboard/cobranca`,
+      notificationUrl: `${baseUrl}/api/mercadopago/webhook`,
+    });
+    revalidatePath("/admin");
+    return {
+      checkoutUrl: order.checkoutUrl,
+      amountCents,
+      dueDate: formatBrDate(dueDate),
+    };
+  } catch (error) {
+    await db
+      .delete(billingPayments)
+      .where(eq(billingPayments.id, inserted.id));
+    console.error(
+      "Falha ao criar pedido de implementação no Mercado Pago:",
+      error,
+    );
+    return {
+      error:
+        "Não consegui criar o link de pagamento no Mercado Pago. Tente de novo.",
     };
   }
 }

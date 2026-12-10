@@ -16,6 +16,10 @@ export type AdminClientInitial = {
   dbMode: "shared" | "dedicated";
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  plan?: "essencial" | "profissional";
+  whatsappEnabled?: boolean;
+  billingMethod?: "manual" | "recorrente";
+  mercadoPagoPreapprovalId?: string | null;
   ownerEmail: string;
 };
 
@@ -24,6 +28,9 @@ export type AdminClientPreset = {
   ownerEmail: string;
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  plan: "essencial" | "profissional";
+  whatsappEnabled: boolean;
+  billingMethod: "manual" | "recorrente";
 };
 
 const inputClass =
@@ -76,6 +83,15 @@ export default function ClientForm({
   const [pdvEnabled, setPdvEnabled] = useState(
     initial?.pdvEnabled ?? preset?.pdvEnabled ?? false,
   );
+  const [plan, setPlan] = useState<"essencial" | "profissional">(
+    initial?.plan ?? preset?.plan ?? "essencial",
+  );
+  const [whatsappEnabled, setWhatsappEnabled] = useState(
+    initial?.whatsappEnabled ?? preset?.whatsappEnabled ?? false,
+  );
+  const [billingMethod, setBillingMethod] = useState<
+    "manual" | "recorrente"
+  >(initial?.billingMethod ?? preset?.billingMethod ?? "manual");
 
   function syncSlug(nextName: string, nextLabel: string) {
     if (!slugTouched) {
@@ -345,6 +361,113 @@ export default function ClientForm({
           )}
         </div>
       )}
+
+      <div className="space-y-2">
+        <Label className={labelClass}>Plano</Label>
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+            <input
+              type="radio"
+              name="plan"
+              value="essencial"
+              checked={plan === "essencial"}
+              onChange={() => setPlan("essencial")}
+              className="mt-0.5 size-4 accent-brand"
+            />
+            <span>
+              <span className="font-medium text-white">Essencial</span>
+              <span className="block text-xs text-gray-400">
+                R$ 200,00/mês. Sem criar filial, sem Produtos e PDV, sem
+                Relatórios, sem WhatsApp.
+              </span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+            <input
+              type="radio"
+              name="plan"
+              value="profissional"
+              checked={plan === "profissional"}
+              onChange={() => setPlan("profissional")}
+              className="mt-0.5 size-4 accent-brand"
+            />
+            <span>
+              <span className="font-medium text-white">Profissional</span>
+              <span className="block text-xs text-gray-400">
+                R$ 350,00/mês. Tudo, menos o WhatsApp.
+              </span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label className={labelClass}>Método de cobrança</Label>
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+            <input
+              type="radio"
+              name="billingMethod"
+              value="manual"
+              checked={billingMethod === "manual"}
+              onChange={() => setBillingMethod("manual")}
+              className="mt-0.5 size-4 accent-brand"
+            />
+            <span>
+              <span className="font-medium text-white">Manual</span>
+              <span className="block text-xs text-gray-400">
+                O cliente paga todo mês via Pix ou cartão na página de
+                cobrança.
+              </span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+            <input
+              type="radio"
+              name="billingMethod"
+              value="recorrente"
+              checked={billingMethod === "recorrente"}
+              onChange={() => setBillingMethod("recorrente")}
+              className="mt-0.5 size-4 accent-brand"
+            />
+            <span>
+              <span className="font-medium text-white">Recorrente</span>
+              <span className="block text-xs text-gray-400">
+                Assinatura automática no cartão do cliente, todo mês.
+              </span>
+            </span>
+          </label>
+        </div>
+        {editing && initial?.mercadoPagoPreapprovalId && (
+          <p className="text-xs text-amber-300">
+            Este cliente tem assinatura recorrente ativa. Trocar o plano, o
+            WhatsApp ou o método cancela a assinatura e o dono precisa
+            autorizar de novo na página de cobrança.
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            name="whatsappEnabled"
+            checked={whatsappEnabled}
+            onChange={(e) => setWhatsappEnabled(e.target.checked)}
+            className="mt-0.5 size-4 accent-brand"
+          />
+          <span>
+            <span className="font-medium text-white">
+              Módulo WhatsApp — R$ 49,00/mês
+            </span>
+            <span className="block text-xs text-gray-400">
+              Confirmação e lembrete de agendamento no WhatsApp do cliente.
+              O custo por mensagem da Meta é pago pelo cliente, direto na
+              conta dele.
+            </span>
+          </span>
+        </label>
+      </div>
 
       <div className="space-y-2">
         <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">

@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import ClientForm, { type AdminClientInitial } from "./form";
+import { ImplementationChargeForm } from "./implementation-charge-form";
 import {
   createClientAction,
   deleteClientAction,
@@ -43,8 +44,12 @@ type ModalState =
       ownerEmail: string;
       financeEnabled: boolean;
       pdvEnabled: boolean;
+      plan: "essencial" | "profissional";
+      whatsappEnabled: boolean;
+      billingMethod: "manual" | "recorrente";
     }
   | { mode: "edit"; tenant: AdminTenantRow }
+  | { mode: "implementation-charge"; tenant: AdminTenantRow }
   | null;
 
 export default function AdminClientList({
@@ -81,7 +86,9 @@ export default function AdminClientList({
       ? `Editar cliente — ${modal.tenant.name} — ${modal.tenant.branchLabel}`
       : modal?.mode === "create-branch"
         ? `Nova filial — ${modal.name}`
-        : "Novo cliente";
+        : modal?.mode === "implementation-charge"
+          ? `Gerar cobrança de implementação — ${modal.tenant.name} — ${modal.tenant.branchLabel}`
+          : "Novo cliente";
 
   return (
     <div className="space-y-6">
@@ -140,6 +147,12 @@ export default function AdminClientList({
                           client.branches[0]?.financeEnabled ?? true,
                         pdvEnabled:
                           client.branches[0]?.pdvEnabled ?? false,
+                        plan:
+                          client.branches[0]?.plan ?? "essencial",
+                        whatsappEnabled:
+                          client.branches[0]?.whatsappEnabled ?? false,
+                        billingMethod:
+                          client.branches[0]?.billingMethod ?? "manual",
                       })
                     }
                   >
@@ -168,6 +181,12 @@ export default function AdminClientList({
                     </TableHead>
                     <TableHead className="px-4 py-3 font-medium">
                       Banco
+                    </TableHead>
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                      Plano
+                    </TableHead>
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                      Cobrança
                     </TableHead>
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Financeiro
@@ -213,6 +232,34 @@ export default function AdminClientList({
                       <TableCell className="hidden px-4 py-3 md:table-cell">
                         <span
                           className={
+                            branch.plan === "profissional"
+                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
+                          }
+                        >
+                          {branch.plan === "profissional"
+                            ? "Profissional"
+                            : "Essencial"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden px-4 py-3 md:table-cell">
+                        <span
+                          className={
+                            branch.billingMethod === "recorrente"
+                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
+                          }
+                        >
+                          {branch.billingMethod === "recorrente"
+                            ? branch.mercadoPagoPreapprovalId
+                              ? "Recorrente • ativa"
+                              : "Recorrente"
+                            : "Manual"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden px-4 py-3 md:table-cell">
+                        <span
+                          className={
                             branch.financeEnabled
                               ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
@@ -244,6 +291,18 @@ export default function AdminClientList({
                           className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
                         >
                           Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setModal({
+                              mode: "implementation-charge",
+                              tenant: branch,
+                            })
+                          }
+                          className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                        >
+                          Cobrança de implementação
                         </button>
                         <button
                           type="button"
@@ -284,7 +343,15 @@ export default function AdminClientList({
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
-          {modal?.mode === "edit" ? (
+          {modal?.mode === "implementation-charge" ? (
+            <ImplementationChargeForm
+              tenantId={modal.tenant.id}
+              tenantName={modal.tenant.name}
+              branchLabel={modal.tenant.branchLabel}
+              createdAt={modal.tenant.createdAt}
+              onDone={() => setModal(null)}
+            />
+          ) : modal?.mode === "edit" ? (
             <ClientForm
               initial={modal.tenant as AdminClientInitial}
               action={updateClientAction}
@@ -298,6 +365,9 @@ export default function AdminClientList({
                 ownerEmail: modal.ownerEmail,
                 financeEnabled: modal.financeEnabled,
                 pdvEnabled: modal.pdvEnabled,
+                plan: modal.plan,
+                whatsappEnabled: modal.whatsappEnabled,
+                billingMethod: modal.billingMethod,
               }}
               action={createClientAction}
               submitLabel="Criar filial"

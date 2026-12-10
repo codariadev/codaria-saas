@@ -14,6 +14,10 @@ export type AdminTenantRow = {
   dbMode: "shared" | "dedicated";
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  plan: "essencial" | "profissional";
+  whatsappEnabled: boolean;
+  billingMethod: "manual" | "recorrente";
+  mercadoPagoPreapprovalId: string | null;
   ownerEmail: string;
   createdAt: Date;
 };
@@ -30,6 +34,10 @@ export async function listAllTenants(): Promise<AdminTenantRow[]> {
       dbMode: tenants.dbMode,
       financeEnabled: tenants.financeEnabled,
       pdvEnabled: tenants.pdvEnabled,
+      plan: tenants.plan,
+      whatsappEnabled: tenants.whatsappEnabled,
+      billingMethod: tenants.billingMethod,
+      mercadoPagoPreapprovalId: tenants.mercadoPagoPreapprovalId,
       ownerEmail: users.email,
       createdAt: tenants.createdAt,
     })
@@ -47,6 +55,9 @@ export async function listAllTenants(): Promise<AdminTenantRow[]> {
   return rows.map((row) => ({
     ...row,
     dbMode: row.dbMode === "dedicated" ? "dedicated" : "shared",
+    plan: row.plan === "profissional" ? "profissional" : "essencial",
+    billingMethod:
+      row.billingMethod === "recorrente" ? "recorrente" : "manual",
     ownerEmail: row.ownerEmail ?? "Sem dono",
   }));
 }
