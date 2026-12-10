@@ -123,7 +123,7 @@ export async function createPreapprovalAction(): Promise<BillingActionState> {
       amountCents,
       payerEmail: user.email,
       startDate,
-      backUrl: `${baseUrl}/dashboard/cobranca?assinatura=confirmada`,
+      backUrl: `${baseUrl}/dashboard/cobranca`,
       externalReference: tenant.id,
     });
     redirect(preapproval.initPoint);

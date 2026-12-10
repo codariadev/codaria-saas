@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  confirmPreapprovalAuthorization,
   currentMonthlyCycle,
   dueDateForCycle,
   firstMonthlyDueDate,
@@ -11,6 +12,31 @@ import {
   planLabel,
 } from "@/lib/billing";
 import { startOfDayBrt } from "@/lib/timezone";
+
+const { mockGetPreapproval, dbMocks } = vi.hoisted(() => {
+  const mockGetPreapproval = vi.fn();
+  const selectLimit = vi.fn();
+  const selectWhere = vi.fn(() => ({ limit: selectLimit }));
+  const selectFrom = vi.fn(() => ({ where: selectWhere }));
+  const updateWhere = vi.fn();
+  const updateSet = vi.fn(() => ({ where: updateWhere }));
+  return {
+    mockGetPreapproval,
+    dbMocks: { selectLimit, selectWhere, selectFrom, updateWhere, updateSet },
+  };
+});
+
+vi.mock("@/db", () => ({
+  db: {
+    select: () => ({ from: dbMocks.selectFrom }),
+    update: () => ({ set: dbMocks.updateSet }),
+  },
+}));
+
+vi.mock("./mercadopago", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./mercadopago")>();
+  return { ...original, getPreapproval: mockGetPreapproval };
+});
 
 function brt(
   year: number,
@@ -252,5 +278,83 @@ describe("mapOrderToPayment", () => {
 describe("monthLabelPtBr", () => {
   it("formata mês e ano em português", () => {
     expect(monthLabelPtBr(brt(2026, 12, 10))).toBe("dezembro de 2026");
+  });
+});
+
+describe("confirmPreapprovalAuthorization", () => {
+  const tenantId = "tenant-123";
+  const preapprovalId = "1ed59ce00a00480b89fa1adf608c7806";
+
+  function tenantRow(preapprovalIdValue: string | null) {
+    return { id: tenantId, mercadoPagoPreapprovalId: preapprovalIdValue };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dbMocks.selectLimit.mockResolvedValue([tenantRow(null)]);
+    dbMocks.updateWhere.mockResolvedValue(undefined);
+    mockGetPreapproval.mockResolvedValue({
+      id: preapprovalId,
+      status: "authorized",
+      external_reference: tenantId,
+    });
+  });
+
+  it("grava o id e retorna true quando autorizada e do tenant", async () => {
+    await expect(
+      confirmPreapprovalAuthorization(tenantId, preapprovalId),
+    ).resolves.toBe(true);
+    expect(dbMocks.updateSet).toHaveBeenCalledWith({
+      mercadoPagoPreapprovalId: preapprovalId,
+    });
+    expect(dbMocks.updateWhere).toHaveBeenCalledTimes(1);
+  });
+
+  it("retorna true sem gravar quando o id já está salvo", async () => {
+    dbMocks.selectLimit.mockResolvedValue([tenantRow(preapprovalId)]);
+    await expect(
+      confirmPreapprovalAuthorization(tenantId, preapprovalId),
+    ).resolves.toBe(true);
+    expect(dbMocks.updateSet).not.toHaveBeenCalled();
+  });
+
+  it("retorna false sem gravar quando não autorizada", async () => {
+    mockGetPreapproval.mockResolvedValue({
+      id: preapprovalId,
+      status: "pending",
+      external_reference: tenantId,
+    });
+    await expect(
+      confirmPreapprovalAuthorization(tenantId, preapprovalId),
+    ).resolves.toBe(false);
+    expect(dbMocks.updateSet).not.toHaveBeenCalled();
+  });
+
+  it("retorna false sem gravar quando é de outro tenant", async () => {
+    mockGetPreapproval.mockResolvedValue({
+      id: preapprovalId,
+      status: "authorized",
+      external_reference: "outro-tenant",
+    });
+    await expect(
+      confirmPreapprovalAuthorization(tenantId, preapprovalId),
+    ).resolves.toBe(false);
+    expect(dbMocks.updateSet).not.toHaveBeenCalled();
+  });
+
+  it("retorna false sem gravar quando o tenant não existe", async () => {
+    dbMocks.selectLimit.mockResolvedValue([]);
+    await expect(
+      confirmPreapprovalAuthorization(tenantId, preapprovalId),
+    ).resolves.toBe(false);
+    expect(dbMocks.updateSet).not.toHaveBeenCalled();
+  });
+
+  it("retorna false sem lançar quando a busca falha", async () => {
+    mockGetPreapproval.mockRejectedValue(new Error("falha na API"));
+    await expect(
+      confirmPreapprovalAuthorization(tenantId, preapprovalId),
+    ).resolves.toBe(false);
+    expect(dbMocks.updateSet).not.toHaveBeenCalled();
   });
 });

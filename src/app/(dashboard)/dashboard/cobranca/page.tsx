@@ -1,5 +1,6 @@
 import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
 import {
+  confirmPreapprovalAuthorization,
   ensureMonthlyCharge,
   getBillingStatus,
   listBillingPayments,
@@ -46,10 +47,28 @@ function kindLabel(kind: BillingPaymentRow["kind"]): string {
   return kind === "monthly" ? "Mensalidade" : "Implementação";
 }
 
+function preapprovalIdFromParams(params: {
+  preapproval_id?: string;
+  assinatura?: string;
+}): string | null {
+  if (params.preapproval_id) {
+    return params.preapproval_id;
+  }
+  const malformed = params.assinatura?.split("?preapproval_id=")[1];
+  if (!malformed) {
+    return null;
+  }
+  return malformed.split("&")[0] ?? null;
+}
+
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pagamento?: string; assinatura?: string }>;
+  searchParams: Promise<{
+    pagamento?: string;
+    assinatura?: string;
+    preapproval_id?: string;
+  }>;
 }) {
   const tenant = await requireCurrentTenant();
   const role = await getCurrentTenantRole();
@@ -75,12 +94,18 @@ export default async function BillingPage({
   }
   const now = new Date();
   await ensureMonthlyCharge(tenant, now);
+  const preapprovalId = preapprovalIdFromParams(params);
+  const subscriptionConfirmed =
+    preapprovalId !== null
+      ? await confirmPreapprovalAuthorization(tenant.id, preapprovalId)
+      : false;
+  const subscriptionActive =
+    Boolean(tenant.mercadoPagoPreapprovalId) || subscriptionConfirmed;
   const status = await getBillingStatus(tenant, now);
   const payments = await listBillingPayments(tenant.id);
   const pendingPayments = payments.filter((row) => row.status === "pending");
   const totalCents = monthlyTotalCents(tenant);
   const pagamento = params.pagamento;
-  const assinatura = params.assinatura;
   return (
     <div className="space-y-6">
       <div>
@@ -105,7 +130,7 @@ export default async function BillingPage({
           confirmar, ele aparece como pago no histórico.
         </p>
       )}
-      {assinatura === "confirmada" && (
+      {subscriptionConfirmed && (
         <p className="rounded-md bg-emerald-400/10 px-3 py-2 text-sm text-emerald-300">
           Assinatura autorizada. A mensalidade passa a ser cobrada
           automaticamente no cartão todo mês.
@@ -169,7 +194,7 @@ export default async function BillingPage({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              {tenant.mercadoPagoPreapprovalId ? (
+              {subscriptionActive ? (
                 <>
                   <p>
                     Assinatura ativa. A mensalidade é cobrada

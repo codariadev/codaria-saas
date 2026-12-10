@@ -11,7 +11,7 @@ const REQUEST_ID = "req-abc-123";
 const TS = "1700000000";
 
 function sign(dataId: string, requestId: string, ts: string, secret: string) {
-  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+  const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${ts};`;
   return createHmac("sha256", secret).update(manifest).digest("hex");
 }
 
@@ -23,6 +23,19 @@ describe("verifyWebhookSignature", () => {
         signatureHeader: `ts=${TS},v1=${v1}`,
         requestIdHeader: REQUEST_ID,
         dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(true);
+  });
+
+  it("aceita pedido com id em maiúsculas, assinado com id em minúsculas", () => {
+    const orderId = "ORDTST01M9GKN9EAPT7PSTKHJNFK6DQK";
+    const v1 = sign(orderId, REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: orderId,
         secret: SECRET,
       }),
     ).toBe(true);

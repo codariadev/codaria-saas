@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { billingPayments, tenants } from "@/db/schema";
+import { getPreapproval } from "./mercadopago";
 import { brtParts, dayRangeBrt, startOfDayBrt } from "@/lib/timezone";
 
 export type PlanId = "essencial" | "profissional";
@@ -443,6 +444,43 @@ export async function applyMpOrder(
   order: MpOrderLike,
 ): Promise<PaymentApplyOutcome> {
   return applyMpPayment(mapOrderToPayment(order));
+}
+
+export async function confirmPreapprovalAuthorization(
+  tenantId: string,
+  preapprovalId: string,
+): Promise<boolean> {
+  try {
+    const preapproval = await getPreapproval(preapprovalId);
+    if (
+      preapproval.status !== "authorized" ||
+      preapproval.external_reference !== tenantId
+    ) {
+      return false;
+    }
+    const tenantRows = await db
+      .select()
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (tenantRows.length === 0) {
+      return false;
+    }
+    const tenant = tenantRows[0];
+    if (tenant.mercadoPagoPreapprovalId !== preapprovalId) {
+      await db
+        .update(tenants)
+        .set({ mercadoPagoPreapprovalId: preapprovalId })
+        .where(eq(tenants.id, tenantId));
+    }
+    return true;
+  } catch (error) {
+    console.error(
+      "Falha ao confirmar autorização da assinatura no Mercado Pago:",
+      error,
+    );
+    return false;
+  }
 }
 
 export type MpPreapprovalLike = {
