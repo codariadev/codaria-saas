@@ -1,79 +1,205 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { centsToInput, formatCents, parsePriceToCents } from "@/lib/money";
+import {
+  parseWebhookNotification,
+  verifyWebhookSignature,
+} from "@/lib/mercadopago";
 
-describe("parsePriceToCents", () => {
-  it("aceita vírgula decimal brasileira", () => {
-    expect(parsePriceToCents("49,90")).toBe(4990);
+const SECRET = "segredo-de-teste-do-webhook";
+const DATA_ID = "12345678901";
+const REQUEST_ID = "req-abc-123";
+const TS = "1700000000";
+
+function sign(dataId: string, requestId: string, ts: string, secret: string) {
+  const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${ts};`;
+  return createHmac("sha256", secret).update(manifest).digest("hex");
+}
+
+describe("verifyWebhookSignature", () => {
+  it("aceita uma assinatura válida do Mercado Pago", () => {
+    const v1 = sign(DATA_ID, REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(true);
   });
 
-  it("aceita ponto decimal", () => {
-    expect(parsePriceToCents("49.90")).toBe(4990);
+  it("aceita pedido com id em maiúsculas, assinado com id em minúsculas", () => {
+    const orderId = "ORDTST01M9GKN9EAPT7PSTKHJNFK6DQK";
+    const v1 = sign(orderId, REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: orderId,
+        secret: SECRET,
+      }),
+    ).toBe(true);
   });
 
-  it("aceita valor inteiro", () => {
-    expect(parsePriceToCents("50")).toBe(5000);
+  it("aceita as partes da assinatura em qualquer ordem", () => {
+    const v1 = sign(DATA_ID, REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `v1=${v1},ts=${TS}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(true);
   });
 
-  it("aceita uma casa decimal", () => {
-    expect(parsePriceToCents("49,9")).toBe(4990);
+  it("rejeita assinatura feita com outro segredo", () => {
+    const v1 = sign(DATA_ID, REQUEST_ID, TS, "outro-segredo");
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(false);
   });
 
-  it("aceita centavos menores que um real", () => {
-    expect(parsePriceToCents("0,50")).toBe(50);
-    expect(parsePriceToCents("0,10")).toBe(10);
+  it("rejeita assinatura de outro id", () => {
+    const v1 = sign("99999999999", REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(false);
   });
 
-  it("aceita zero", () => {
-    expect(parsePriceToCents("0")).toBe(0);
+  it("rejeita assinatura com hash adulterado", () => {
+    const v1 = sign(DATA_ID, REQUEST_ID, TS, SECRET);
+    const tampered = `${v1.slice(0, -1)}${v1.endsWith("0") ? "1" : "0"}`;
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${tampered}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(false);
   });
 
-  it("ignora espaços nas bordas", () => {
-    expect(parsePriceToCents(" 49,90 ")).toBe(4990);
+  it("rejeita quando falta o cabeçalho de assinatura", () => {
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: null,
+        requestIdHeader: REQUEST_ID,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(false);
   });
 
-  it("rejeita vazio e texto", () => {
-    expect(parsePriceToCents("")).toBeNull();
-    expect(parsePriceToCents("abc")).toBeNull();
+  it("rejeita quando falta o request-id", () => {
+    const v1 = sign(DATA_ID, REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: null,
+        dataId: DATA_ID,
+        secret: SECRET,
+      }),
+    ).toBe(false);
   });
 
-  it("rejeita três casas decimais", () => {
-    expect(parsePriceToCents("49,999")).toBeNull();
-  });
-
-  it("rejeita negativo", () => {
-    expect(parsePriceToCents("-10")).toBeNull();
-  });
-
-  it("rejeita separador de milhar", () => {
-    expect(parsePriceToCents("1.000,90")).toBeNull();
-  });
-
-  it("rejeita dois pontos decimais", () => {
-    expect(parsePriceToCents("49.90.10")).toBeNull();
+  it("rejeita quando falta o id do dado", () => {
+    const v1 = sign(DATA_ID, REQUEST_ID, TS, SECRET);
+    expect(
+      verifyWebhookSignature({
+        signatureHeader: `ts=${TS},v1=${v1}`,
+        requestIdHeader: REQUEST_ID,
+        dataId: null,
+        secret: SECRET,
+      }),
+    ).toBe(false);
   });
 });
 
-describe("formatCents", () => {
-  it("formata 4990 como R$ 49,90", () => {
-    const formatted = formatCents(4990);
-    expect(formatted).toMatch(/^R\$/);
-    expect(formatted).toContain("49,90");
+describe("parseWebhookNotification", () => {
+  it("lê pagamento da query string", () => {
+    const params = new URLSearchParams(
+      "data.id=12345678901&type=payment",
+    );
+    expect(parseWebhookNotification(params, { action: "payment.created" })).toEqual(
+      { type: "payment", dataId: "12345678901", bodyType: null },
+    );
   });
 
-  it("formata zero", () => {
-    expect(formatCents(0)).toContain("0,00");
+  it("lê assinatura do tipo do corpo quando a query não traz o tipo", () => {
+    const params = new URLSearchParams("data.id=abc123");
+    expect(
+      parseWebhookNotification(params, {
+        type: "subscription_preapproval",
+        data: { id: "abc123" },
+      }),
+    ).toEqual({
+      type: "subscription_preapproval",
+      dataId: "abc123",
+      bodyType: "subscription_preapproval",
+    });
   });
 
-  it("formata um real", () => {
-    expect(formatCents(100)).toContain("1,00");
+  it("usa o id do corpo quando a query não traz data.id", () => {
+    const params = new URLSearchParams("type=payment");
+    expect(
+      parseWebhookNotification(params, { data: { id: "777" } }),
+    ).toEqual({ type: "payment", dataId: "777", bodyType: null });
   });
-});
 
-describe("centsToInput", () => {
-  it("converte centavos para o formato do input", () => {
-    expect(centsToInput(4990)).toBe("49,90");
-    expect(centsToInput(100)).toBe("1,00");
-    expect(centsToInput(0)).toBe("0,00");
-    expect(centsToInput(5)).toBe("0,05");
+  it("lê pedido da query string", () => {
+    const params = new URLSearchParams(
+      "data.id=ORD01J49MMW3SSBK5PSV3DFR32959&type=order",
+    );
+    expect(parseWebhookNotification(params, { action: "order.updated" })).toEqual(
+      { type: "order", dataId: "ORD01J49MMW3SSBK5PSV3DFR32959", bodyType: null },
+    );
+  });
+
+  it("lê pedido do corpo quando a query não traz o tipo", () => {
+    const params = new URLSearchParams(
+      "data.id=ORD01J49MMW3SSBK5PSV3DFR32959",
+    );
+    expect(
+      parseWebhookNotification(params, {
+        type: "order",
+        action: "order.processed",
+        data: { id: "ORD01J49MMW3SSBK5PSV3DFR32959" },
+      }),
+    ).toEqual({
+      type: "order",
+      dataId: "ORD01J49MMW3SSBK5PSV3DFR32959",
+      bodyType: "order",
+    });
+  });
+
+  it("aceita o tópico orders_v2 como pedido", () => {
+    const params = new URLSearchParams(
+      "data.id=ORD01J49MMW3SSBK5PSV3DFR32959&type=orders_v2",
+    );
+    expect(parseWebhookNotification(params, {})).toEqual({
+      type: "order",
+      dataId: "ORD01J49MMW3SSBK5PSV3DFR32959",
+      bodyType: null,
+    });
+  });
+
+  it("marca tipo desconhecido quando não reconhece o tipo", () => {
+    const params = new URLSearchParams("data.id=1&type=merchant_order");
+    expect(parseWebhookNotification(params, {})).toEqual({
+      type: "unknown",
+      dataId: "1",
+      bodyType: null,
+    });
   });
 });

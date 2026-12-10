@@ -72,7 +72,7 @@ export function verifyWebhookSignature(input: {
   if (!ts || !v1) {
     return false;
   }
-  const manifest = `id:${dataId};request-id:${requestIdHeader};ts:${ts};`;
+  const manifest = `id:${dataId.toLowerCase()};request-id:${requestIdHeader};ts:${ts};`;
   const expected = createHmac("sha256", secret)
     .update(manifest)
     .digest("hex");

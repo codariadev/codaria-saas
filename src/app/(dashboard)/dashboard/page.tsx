@@ -34,7 +34,6 @@ import {
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  console.log(user);
   const tenant = await getCurrentTenant();
 
   let teamCount: number | null = null;
