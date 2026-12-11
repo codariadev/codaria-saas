@@ -176,7 +176,7 @@ export default function AdminClientList({
               )}
             </CardHeader>
             <CardContent className="p-0">
-              <Table className="w-full text-sm">
+              <Table className="w-full text-sm text-center">
                 <TableHeader>
                   <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
                     <TableHead className="px-4 py-3 font-medium">
@@ -192,10 +192,7 @@ export default function AdminClientList({
                       Cobrança
                     </TableHead>
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
-                      Financeiro
-                    </TableHead>
-                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
-                      Produtos e PDV
+                      Módulos
                     </TableHead>
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Agendamento
@@ -203,7 +200,7 @@ export default function AdminClientList({
                     <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
                       Criada em
                     </TableHead>
-                    <TableHead className="px-4 py-3 text-right font-medium">
+                    <TableHead className="px-4 py-3 text-center font-medium">
                       Ações
                     </TableHead>
                   </TableRow>
@@ -252,18 +249,28 @@ export default function AdminClientList({
                         <span
                           className={
                             branch.billingMethod === "recorrente"
-                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              ? "rounded-full text-center bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
                           }
                         >
                           {branch.billingMethod === "recorrente"
                             ? branch.mercadoPagoPreapprovalId
-                              ? "Recorrente • ativa"
+                              ? "Automática"
                               : "Recorrente"
                             : "Manual"}
                         </span>
                       </TableCell>
-                      <TableCell className="hidden px-4 py-3 md:table-cell">
+                      <TableCell className="px-4 py-3 md:table-cell flex">
+                        <div className="flex flex-col gap-2">
+                          <span
+                          className={
+                            branch.financeEnabled
+                              ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
+                          }
+                        >
+                          {branch.financeEnabled ? "Financeiro" : "Não incluído"}
+                        </span>
                         <span
                           className={
                             branch.financeEnabled
@@ -271,10 +278,8 @@ export default function AdminClientList({
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
                           }
                         >
-                          {branch.financeEnabled ? "Ativo" : "Não incluído"}
+                          {branch.financeEnabled ? "Financeiro" : "Não incluído"}
                         </span>
-                      </TableCell>
-                      <TableCell className="hidden px-4 py-3 md:table-cell">
                         <span
                           className={
                             branch.pdvEnabled
@@ -282,8 +287,9 @@ export default function AdminClientList({
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
                           }
                         >
-                          {branch.pdvEnabled ? "Ativo" : "Não incluído"}
+                          {branch.pdvEnabled ? "PDV" : "PDV"}
                         </span>
+                        </div>
                       </TableCell>
                       <TableCell className="hidden px-4 py-3 md:table-cell">
                         <span
@@ -299,17 +305,32 @@ export default function AdminClientList({
                       <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
                         {formatBrDate(new Date(branch.createdAt))}
                       </TableCell>
-                      <TableCell className="px-4 py-3 text-right">
-                        <button
+                      <TableCell className="text-center grid grid-cols-2 gap-4">
+                        <Button
                           type="button"
                           onClick={() =>
                             setModal({ mode: "edit", tenant: branch })
                           }
-                          className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                          className="px-5 rounded-md py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                          variant="editing"
                         >
                           Editar
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          onClick={() => handleDelete(branch.id)}
+                          className={
+                            confirmDeleteId === branch.id
+                              ? "rounded-md px-2 py-1.5 text-sm font-medium text-red-300 hover:bg-red-400/10 w-full"
+                              : "rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white w-full"
+                          }
+                        >
+                          {confirmDeleteId === branch.id
+                            ? "Confirmar exclusão?"
+                            : "Excluir"}
+                        </Button>
+                        <Button
                           type="button"
                           onClick={() =>
                             setModal({
@@ -317,23 +338,11 @@ export default function AdminClientList({
                               tenant: branch,
                             })
                           }
-                          className="rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                          className="col-span-2 w-full rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                          variant="payment"
                         >
-                          Cobrança de implementação
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(branch.id)}
-                          className={
-                            confirmDeleteId === branch.id
-                              ? "rounded-md px-2 py-1.5 text-sm font-medium text-red-300 hover:bg-red-400/10"
-                              : "rounded-md px-2 py-1.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
-                          }
-                        >
-                          {confirmDeleteId === branch.id
-                            ? "Confirmar exclusão?"
-                            : "Excluir"}
-                        </button>
+                          Cobrança
+                        </Button>
                         {confirmDeleteId === branch.id && (
                           <p className="mt-1 text-xs text-red-300">
                             Apaga a filial e todos os dados dela. Não tem

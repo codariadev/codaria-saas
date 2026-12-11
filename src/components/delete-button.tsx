@@ -3,10 +3,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-/**
- * Botão de excluir com confirmação. Recebe a server action de exclusão
- * (que lê o `id` do FormData) e só envia depois do `confirm` do navegador.
- */
 export default function DeleteButton({
   id,
   label,
