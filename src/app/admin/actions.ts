@@ -29,6 +29,7 @@ import {
 export type AdminClientFormState = {
   error?: string;
   tempPassword?: string;
+  ok?: boolean;
 } | null;
 
 export type ImplementationChargeState = {
@@ -262,7 +263,7 @@ export async function createClientAction(
 
   revalidatePath("/admin");
   if (tempPassword) return { tempPassword };
-  redirect("/admin");
+  return { ok: true };
 }
 
 export async function updateClientAction(
@@ -339,7 +340,7 @@ export async function updateClientAction(
     .where(eq(tenants.id, id));
 
   revalidatePath("/admin");
-  redirect("/admin");
+  return { ok: true };
 }
 
 export async function deleteClientAction(tenantId: string): Promise<void> {

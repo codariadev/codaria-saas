@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,6 +65,11 @@ export default function ClientForm({
   onClose?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+
+  useEffect(() => {
+    if (state?.ok) onClose?.();
+  }, [state, onClose]);
+
   const editing = Boolean(initial);
 
   const [name, setName] = useState(initial?.name ?? preset?.name ?? "");

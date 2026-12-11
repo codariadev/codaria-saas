@@ -176,28 +176,25 @@ export default function AdminClientList({
               )}
             </CardHeader>
             <CardContent className="p-0">
-              <Table className="w-full text-sm text-center">
+              <Table className="w-full text-sm">
                 <TableHeader>
-                  <TableRow className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-gray-400">
-                    <TableHead className="px-4 py-3 font-medium">
+                  <TableRow className="border-b border-white/10 text-xs uppercase text-center text-gray-400">
+                    <TableHead className="px-4 py-3 font-medium text-center">
                       Filial
                     </TableHead>
-                    <TableHead className="px-4 py-3 font-medium">
+                    <TableHead className="px-4 py-3 font-medium text-center">
                       Banco
                     </TableHead>
-                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell text-center">
                       Plano
                     </TableHead>
-                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell text-center">
                       Cobrança
                     </TableHead>
-                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell text-center">
                       Módulos
                     </TableHead>
-                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
-                      Agendamento
-                    </TableHead>
-                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell">
+                    <TableHead className="hidden px-4 py-3 font-medium md:table-cell text-center">
                       Criada em
                     </TableHead>
                     <TableHead className="px-4 py-3 text-center font-medium">
@@ -209,9 +206,9 @@ export default function AdminClientList({
                   {client.branches.map((branch) => (
                     <TableRow
                       key={branch.id}
-                      className="border-b border-white/10 last:border-0"
+                      className="border-b border-white/10 last:border-0 text-center"
                     >
-                      <TableCell className="px-4 py-3">
+                      <TableCell className="px-4 py-3 text-left">
                         <p className="font-medium text-white">
                           {branch.branchLabel}
                         </p>
@@ -262,14 +259,14 @@ export default function AdminClientList({
                       </TableCell>
                       <TableCell className="px-4 py-3 md:table-cell flex">
                         <div className="flex flex-col gap-2">
-                          <span
+                        <span
                           className={
-                            branch.financeEnabled
+                            branch.whatsappEnabled
                               ? "rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
                           }
                         >
-                          {branch.financeEnabled ? "Financeiro" : "Não incluído"}
+                          {branch.whatsappEnabled ? "Whatsapp" : "Whatsapp"}
                         </span>
                         <span
                           className={
@@ -278,7 +275,7 @@ export default function AdminClientList({
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
                           }
                         >
-                          {branch.financeEnabled ? "Financeiro" : "Não incluído"}
+                          {branch.financeEnabled ? "Financeiro" : "Financeiro"}
                         </span>
                         <span
                           className={
@@ -289,9 +286,6 @@ export default function AdminClientList({
                         >
                           {branch.pdvEnabled ? "PDV" : "PDV"}
                         </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden px-4 py-3 md:table-cell">
                         <span
                           className={
                             branch.schedulingEnabled
@@ -299,8 +293,9 @@ export default function AdminClientList({
                               : "rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-400"
                           }
                         >
-                          {branch.schedulingEnabled ? "Ativo" : "Não incluído"}
+                          {branch.schedulingEnabled ? "Agendamentos" : "Agendamentos"}
                         </span>
+                        </div>
                       </TableCell>
                       <TableCell className="hidden px-4 py-3 text-gray-300 md:table-cell">
                         {formatBrDate(new Date(branch.createdAt))}
