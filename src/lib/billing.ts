@@ -196,11 +196,15 @@ export function amountDueCents(
 export function amountDueForRow(
   row: Pick<
     BillingPaymentRow,
-    "amountCents" | "dueDate" | "method" | "status"
+    "amountCents" | "dueDate" | "method" | "status" | "lateFeeWaived"
   >,
   now: Date,
 ): AmountDue {
-  if (row.method !== "manual" || row.status !== "pending") {
+  if (
+    row.method !== "manual" ||
+    row.status !== "pending" ||
+    row.lateFeeWaived
+  ) {
     return {
       originalCents: row.amountCents,
       fineCents: 0,

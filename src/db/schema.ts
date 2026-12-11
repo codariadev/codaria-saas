@@ -225,6 +225,7 @@ export const billingPayments = pgTable(
     dueDate: timestamp("due_date").notNull(),
     paidAt: timestamp("paid_at"),
     description: text("description").notNull(),
+    lateFeeWaived: boolean("late_fee_waived").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },

@@ -39,6 +39,11 @@ export type ImplementationChargeState = {
   dueDate?: string;
 } | null;
 
+export type UpdateBillingChargeState = {
+  error?: string;
+  ok?: boolean;
+} | null;
+
 function parseBillingFields(formData: FormData): {
   plan: "essencial" | "profissional";
   whatsappEnabled: boolean;
@@ -519,4 +524,59 @@ export async function createImplementationChargeAction(
         "Não consegui criar o link de pagamento no Mercado Pago. Tente de novo.",
     };
   }
+}
+
+export async function updateBillingChargeAction(
+  _prevState: UpdateBillingChargeState,
+  formData: FormData,
+): Promise<UpdateBillingChargeState> {
+  await requireAdmin();
+
+  const chargeId = String(formData.get("chargeId") ?? "");
+  const amountCents = parsePriceToCents(String(formData.get("amount") ?? ""));
+  const dueDateRaw = String(formData.get("dueDate") ?? "");
+  const lateFeeWaived = formData.get("lateFeeWaived") === "on";
+
+  if (!chargeId) {
+    return { error: "Cobrança não informada." };
+  }
+  if (!amountCents || amountCents <= 0) {
+    return { error: "Informe um valor válido, maior que zero." };
+  }
+  const dueDate = parseBrDate(dueDateRaw);
+  if (!dueDate) {
+    return { error: "Vencimento inválido. Use o formato DD/MM/AAAA." };
+  }
+
+  const [charge] = await db
+    .select()
+    .from(billingPayments)
+    .where(eq(billingPayments.id, chargeId));
+  if (!charge) {
+    return { error: "Cobrança não encontrada." };
+  }
+  if (charge.status !== "pending") {
+    return { error: "Só cobrança pendente pode ser editada." };
+  }
+
+  try {
+    await db
+      .update(billingPayments)
+      .set({
+        amountCents,
+        dueDate,
+        lateFeeWaived,
+        updatedAt: new Date(),
+      })
+      .where(eq(billingPayments.id, chargeId));
+  } catch {
+    return {
+      error:
+        "Não consegui salvar. Se for mensalidade, já pode existir outra cobrança com esse vencimento para o cliente.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard/cobranca");
+  return { ok: true };
 }

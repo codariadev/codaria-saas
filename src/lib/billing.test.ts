@@ -378,6 +378,7 @@ describe("amountDueForRow", () => {
           dueDate: brt(2026, 12, 10),
           method: "manual",
           status: "pending",
+          lateFeeWaived: false,
         },
         brt(2026, 12, 25),
       ),
@@ -398,6 +399,7 @@ describe("amountDueForRow", () => {
           dueDate: brt(2026, 12, 10),
           method: "manual",
           status: "pending",
+          lateFeeWaived: false,
         },
         brt(2026, 12, 5),
       ),
@@ -418,6 +420,7 @@ describe("amountDueForRow", () => {
           dueDate: brt(2026, 12, 10),
           method: "recorrente",
           status: "pending",
+          lateFeeWaived: false,
         },
         brt(2026, 12, 25),
       ),
@@ -438,6 +441,7 @@ describe("amountDueForRow", () => {
           dueDate: brt(2026, 12, 10),
           method: "manual",
           status: "paid",
+          lateFeeWaived: false,
         },
         brt(2026, 12, 25),
       ),
@@ -448,6 +452,42 @@ describe("amountDueForRow", () => {
       totalCents: 20000,
       overdueDays: 15,
     });
+  });
+
+  it("não soma multa nem juros quando o perdão está marcado, mesmo com atraso", () => {
+    expect(
+      amountDueForRow(
+        {
+          amountCents: 20000,
+          dueDate: brt(2026, 12, 10),
+          method: "manual",
+          status: "pending",
+          lateFeeWaived: true,
+        },
+        brt(2026, 12, 25),
+      ),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 0,
+      interestCents: 0,
+      totalCents: 20000,
+      overdueDays: 15,
+    });
+  });
+
+  it("volta a somar multa e juros quando o perdão é desmarcado", () => {
+    const row = {
+      amountCents: 20000,
+      dueDate: brt(2026, 12, 10),
+      method: "manual",
+      status: "pending",
+      lateFeeWaived: true,
+    };
+    expect(amountDueForRow(row, brt(2026, 12, 25)).totalCents).toBe(20000);
+    expect(
+      amountDueForRow({ ...row, lateFeeWaived: false }, brt(2026, 12, 25))
+        .totalCents,
+    ).toBe(20500);
   });
 });
 
@@ -672,6 +712,7 @@ describe("getBillingStatus", () => {
       dueDate: startOfDayBrt(2026, 12, 10),
       paidAt: null,
       description: "Mensalidade — Essencial — dezembro de 2026",
+      lateFeeWaived: false,
       createdAt: brt(2026, 12, 10),
       updatedAt: brt(2026, 12, 10),
       ...overrides,
@@ -762,6 +803,7 @@ describe("ensureMonthlyCharge", () => {
       dueDate: startOfDayBrt(2026, 12, 10),
       paidAt: null,
       description: "Mensalidade — Essencial — dezembro de 2026",
+      lateFeeWaived: false,
       createdAt: brt(2026, 12, 11),
       updatedAt: brt(2026, 12, 11),
       ...overrides,

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import ClientForm, { type AdminClientInitial } from "./form";
 import { ImplementationChargeForm } from "./implementation-charge-form";
+import { PendingChargesForm } from "./charges-form";
 import {
   createClientAction,
   deleteClientAction,
@@ -26,7 +27,7 @@ import {
   updateClientAction,
   type SyncDbState,
 } from "./actions";
-import type { AdminTenantRow } from "@/lib/admin";
+import type { AdminPendingCharge, AdminTenantRow } from "@/lib/admin";
 import { formatBrDate } from "@/lib/timezone";
 
 export type AdminClientGroup = {
@@ -51,12 +52,15 @@ type ModalState =
     }
   | { mode: "edit"; tenant: AdminTenantRow }
   | { mode: "implementation-charge"; tenant: AdminTenantRow }
+  | { mode: "charges"; clientKey: string }
   | null;
 
 export default function AdminClientList({
   clients,
+  chargesByTenant,
 }: {
   clients: AdminClientGroup[];
+  chargesByTenant: Record<string, AdminPendingCharge[]>;
 }) {
   const [modal, setModal] = useState<ModalState>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -82,6 +86,16 @@ export default function AdminClientList({
     setSyncingKey(null);
   }
 
+  const chargesClient =
+    modal?.mode === "charges"
+      ? (clients.find((client) => client.key === modal.clientKey) ?? null)
+      : null;
+  const charges = chargesClient
+    ? chargesClient.branches.flatMap(
+        (branch) => chargesByTenant[branch.id] ?? [],
+      )
+    : [];
+
   const title =
     modal?.mode === "edit"
       ? `Editar cliente — ${modal.tenant.name} — ${modal.tenant.branchLabel}`
@@ -89,7 +103,9 @@ export default function AdminClientList({
         ? `Nova filial — ${modal.name}`
         : modal?.mode === "implementation-charge"
           ? `Gerar cobrança de implementação — ${modal.tenant.name} — ${modal.tenant.branchLabel}`
-          : "Novo cliente";
+          : modal?.mode === "charges"
+            ? `Cobranças pendentes — ${chargesClient?.name ?? ""}`
+            : "Novo cliente";
 
   return (
     <div className="space-y-6">
@@ -124,6 +140,15 @@ export default function AdminClientList({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() =>
+                      setModal({ mode: "charges", clientKey: client.key })
+                    }
+                  >
+                    Cobranças
+                  </Button>
                   <Button
                     variant="default"
                     size="sm"
@@ -364,7 +389,12 @@ export default function AdminClientList({
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
-          {modal?.mode === "implementation-charge" ? (
+          {modal?.mode === "charges" ? (
+            <PendingChargesForm
+              charges={charges}
+              showBranch={(chargesClient?.branches.length ?? 0) > 1}
+            />
+          ) : modal?.mode === "implementation-charge" ? (
             <ImplementationChargeForm
               tenantId={modal.tenant.id}
               tenantName={modal.tenant.name}

@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { memberships, tenants, users } from "@/db/schema";
+import { billingPayments, memberships, tenants, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
+import { amountDueForRow } from "@/lib/billing";
+import { centsToInput } from "@/lib/money";
+import { formatBrDate } from "@/lib/timezone";
 
 export type AdminTenantRow = {
   id: string;
@@ -62,6 +65,72 @@ export async function listAllTenants(): Promise<AdminTenantRow[]> {
       row.billingMethod === "recorrente" ? "recorrente" : "manual",
     ownerEmail: row.ownerEmail ?? "Sem dono",
   }));
+}
+
+export type AdminPendingCharge = {
+  id: string;
+  tenantId: string;
+  branchLabel: string;
+  kind: string;
+  description: string;
+  dueDateLabel: string;
+  amountInput: string;
+  amountCents: number;
+  fineCents: number;
+  interestCents: number;
+  totalCents: number;
+  overdueDays: number;
+  lateFeeWaived: boolean;
+};
+
+export async function listPendingChargesByTenant(): Promise<
+  Record<string, AdminPendingCharge[]>
+> {
+  const rows = await db
+    .select({
+      id: billingPayments.id,
+      tenantId: billingPayments.tenantId,
+      branchLabel: tenants.branchLabel,
+      kind: billingPayments.kind,
+      description: billingPayments.description,
+      amountCents: billingPayments.amountCents,
+      method: billingPayments.method,
+      status: billingPayments.status,
+      dueDate: billingPayments.dueDate,
+      lateFeeWaived: billingPayments.lateFeeWaived,
+    })
+    .from(billingPayments)
+    .innerJoin(tenants, eq(billingPayments.tenantId, tenants.id))
+    .where(eq(billingPayments.status, "pending"))
+    .orderBy(asc(billingPayments.dueDate));
+
+  const now = new Date();
+  const byTenant: Record<string, AdminPendingCharge[]> = {};
+  for (const row of rows) {
+    const due = amountDueForRow(row, now);
+    const charge: AdminPendingCharge = {
+      id: row.id,
+      tenantId: row.tenantId,
+      branchLabel: row.branchLabel,
+      kind: row.kind,
+      description: row.description,
+      dueDateLabel: formatBrDate(row.dueDate),
+      amountInput: centsToInput(row.amountCents),
+      amountCents: row.amountCents,
+      fineCents: due.fineCents,
+      interestCents: due.interestCents,
+      totalCents: due.totalCents,
+      overdueDays: due.overdueDays,
+      lateFeeWaived: row.lateFeeWaived,
+    };
+    const list = byTenant[row.tenantId];
+    if (list) {
+      list.push(charge);
+    } else {
+      byTenant[row.tenantId] = [charge];
+    }
+  }
+  return byTenant;
 }
 
 export async function requireAdmin() {

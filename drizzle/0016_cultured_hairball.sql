@@ -1,0 +1,1 @@
+ALTER TABLE "billing_payments" ADD COLUMN "late_fee_waived" boolean DEFAULT false NOT NULL;

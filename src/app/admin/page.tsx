@@ -1,4 +1,8 @@
-import { listAllTenants, type AdminTenantRow } from "@/lib/admin";
+import {
+  listAllTenants,
+  listPendingChargesByTenant,
+  type AdminTenantRow,
+} from "@/lib/admin";
 import AdminClientList, { type AdminClientGroup } from "./client-list";
 
 function groupTenants(rows: AdminTenantRow[]): AdminClientGroup[] {
@@ -23,6 +27,7 @@ function groupTenants(rows: AdminTenantRow[]): AdminClientGroup[] {
 export default async function AdminPage() {
   const tenants = await listAllTenants();
   const clients = groupTenants(tenants);
+  const chargesByTenant = await listPendingChargesByTenant();
 
   return (
     <div className="space-y-6">
@@ -35,7 +40,7 @@ export default async function AdminPage() {
         </p>
       </div>
 
-      <AdminClientList clients={clients} />
+      <AdminClientList clients={clients} chargesByTenant={chargesByTenant} />
     </div>
   );
 }
