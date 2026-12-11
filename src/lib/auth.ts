@@ -1,3 +1,4 @@
+import { cache } from "react";
 import bcrypt from "bcryptjs";
 import { db } from "@/db";
 import { memberships, tenants, users } from "@/db/schema";
@@ -85,11 +86,11 @@ export async function getSession() {
   return payload?.userId ?? null;
 }
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const userId = await getSession();
   if (!userId) return null;
   return getUserById(userId);
-}
+});
 
 export type UserTenant = {
   tenant: typeof tenants.$inferSelect;
@@ -101,19 +102,21 @@ export type UserTenant = {
  * Todos os estabelecimentos (filiais) que o usuário pode acessar, com o
  * papel dele em cada um, em ordem de vínculo (o mais antigo primeiro).
  */
-export async function getUserTenants(userId: string): Promise<UserTenant[]> {
-  const rows = await db
-    .select({
-      tenant: tenants,
-      role: memberships.role,
-      joinedAt: memberships.createdAt,
-    })
-    .from(memberships)
-    .innerJoin(tenants, eq(memberships.tenantId, tenants.id))
-    .where(eq(memberships.userId, userId))
-    .orderBy(asc(memberships.createdAt));
-  return rows;
-}
+export const getUserTenants = cache(
+  async (userId: string): Promise<UserTenant[]> => {
+    const rows = await db
+      .select({
+        tenant: tenants,
+        role: memberships.role,
+        joinedAt: memberships.createdAt,
+      })
+      .from(memberships)
+      .innerJoin(tenants, eq(memberships.tenantId, tenants.id))
+      .where(eq(memberships.userId, userId))
+      .orderBy(asc(memberships.createdAt));
+    return rows;
+  },
+);
 
 /**
  * O estabelecimento atual do usuário — o tenant selecionado na sessão.
@@ -124,7 +127,7 @@ export async function getUserTenants(userId: string): Promise<UserTenant[]> {
  * vínculo. Se não há vínculo nenhum, retorna null e o layout do dashboard
  * manda o usuário para o onboarding.
  */
-export async function getCurrentTenant() {
+export const getCurrentTenant = cache(async () => {
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -136,7 +139,7 @@ export async function getCurrentTenant() {
     ? userTenants.find((t) => t.tenant.id === payload.tenantId)
     : undefined;
   return (current ?? userTenants[0]).tenant;
-}
+});
 
 /**
  * O estabelecimento atual, ou redireciona para o onboarding quando o
@@ -152,41 +155,45 @@ export async function requireCurrentTenant() {
 /**
  * O papel do usuário no estabelecimento atual ("owner" ou "member").
  */
-export async function getActualCurrentTenantRole(): Promise<string | null> {
-  const user = await getCurrentUser();
-  const tenant = await getCurrentTenant();
-  if (!user || !tenant) return null;
+export const getActualCurrentTenantRole = cache(
+  async (): Promise<string | null> => {
+    const user = await getCurrentUser();
+    const tenant = await getCurrentTenant();
+    if (!user || !tenant) return null;
 
-  const [row] = await db
-    .select({ role: memberships.role })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.userId, user.id),
-        eq(memberships.tenantId, tenant.id),
-      ),
+    const [row] = await db
+      .select({ role: memberships.role })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, user.id),
+          eq(memberships.tenantId, tenant.id),
+        ),
+      );
+    return row?.role ?? null;
+  },
+);
+
+export const isReceptionistModeActive = cache(
+  async (): Promise<boolean> => {
+    const user = await getCurrentUser();
+    const tenant = await getCurrentTenant();
+    if (!user || !tenant || user.isAdmin || user.mustChangePassword) {
+      return false;
+    }
+
+    const cookieStore = await cookies();
+    const payload = decodeReceptionistToken(
+      cookieStore.get(RECEPTIONIST_COOKIE)?.value,
     );
-  return row?.role ?? null;
-}
+    if (!payload) return false;
+    if (payload.userId !== user.id || payload.tenantId !== tenant.id) {
+      return false;
+    }
 
-export async function isReceptionistModeActive(): Promise<boolean> {
-  const user = await getCurrentUser();
-  const tenant = await getCurrentTenant();
-  if (!user || !tenant || user.isAdmin || user.mustChangePassword) {
-    return false;
-  }
-
-  const cookieStore = await cookies();
-  const payload = decodeReceptionistToken(
-    cookieStore.get(RECEPTIONIST_COOKIE)?.value,
-  );
-  if (!payload) return false;
-  if (payload.userId !== user.id || payload.tenantId !== tenant.id) {
-    return false;
-  }
-
-  return (await getActualCurrentTenantRole()) === "owner";
-}
+    return (await getActualCurrentTenantRole()) === "owner";
+  },
+);
 
 export async function receptionistActionError(
   action: ReceptionistAction,
@@ -217,11 +224,13 @@ export async function clearReceptionistMode() {
   });
 }
 
-export async function getCurrentTenantRole(): Promise<string | null> {
-  const role = await getActualCurrentTenantRole();
-  if (role !== "owner") return role;
-  return (await isReceptionistModeActive()) ? "member" : role;
-}
+export const getCurrentTenantRole = cache(
+  async (): Promise<string | null> => {
+    const role = await getActualCurrentTenantRole();
+    if (role !== "owner") return role;
+    return (await isReceptionistModeActive()) ? "member" : role;
+  },
+);
 
 
 export async function switchTenant(tenantId: string): Promise<boolean> {
