@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import MercadoPagoConfig, {
   Order,
   Payment,
@@ -160,7 +160,9 @@ export async function createCheckoutOrder(input: {
           : {}),
       },
     },
-    requestOptions: { idempotencyKey: input.externalReference },
+    requestOptions: {
+      idempotencyKey: `${input.externalReference}-${randomUUID()}`,
+    },
   });
   if (!response.id || !response.checkout_url) {
     throw new Error("Mercado Pago não devolveu o link de pagamento.");

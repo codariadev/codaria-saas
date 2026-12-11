@@ -187,6 +187,32 @@ describe("createCheckoutOrder", () => {
     const body = mockOrderCreate.mock.calls[0][0].body;
     expect(body.config).not.toHaveProperty("payment_method");
   });
+
+  it("usa uma chave de idempotência nova a cada tentativa", async () => {
+    const input = {
+      title: "Mensalidade — Essencial",
+      amountCents: 20000,
+      externalReference: "cobranca-789",
+      payerEmail: "comprador@teste.com",
+      backUrl: "https://exemplo.com/dashboard/cobranca",
+      notificationUrl: "https://exemplo.com/api/mercadopago/webhook",
+    };
+    await createCheckoutOrder(input);
+    await createCheckoutOrder(input);
+    const firstKey =
+      mockOrderCreate.mock.calls[0][0].requestOptions.idempotencyKey;
+    const secondKey =
+      mockOrderCreate.mock.calls[1][0].requestOptions.idempotencyKey;
+    expect(firstKey).toMatch(/^cobranca-789-/);
+    expect(secondKey).toMatch(/^cobranca-789-/);
+    expect(firstKey).not.toBe(secondKey);
+    expect(mockOrderCreate.mock.calls[0][0].body.external_reference).toBe(
+      "cobranca-789",
+    );
+    expect(mockOrderCreate.mock.calls[1][0].body.external_reference).toBe(
+      "cobranca-789",
+    );
+  });
 });
 
 describe("parseWebhookNotification", () => {
