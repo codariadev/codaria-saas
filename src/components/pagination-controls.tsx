@@ -25,7 +25,7 @@ export default function PaginationControls({
   }
 
   const buttonClass =
-    "inline-flex h-9 items-center rounded-xl border border-white/10 bg-white/5 px-4 text-sm font-medium text-gray-300 hover:bg-white/10 hover:text-white";
+    "inline-flex h-9 items-center rounded-xl border border-white/10 bg-surface px-4 text-sm font-medium text-gray-300 hover:bg-white/10 hover:text-surface hover:border-surface";
   const disabledClass =
     "inline-flex h-9 items-center rounded-xl border border-white/5 bg-white/[0.02] px-4 text-sm font-medium text-gray-600";
 
