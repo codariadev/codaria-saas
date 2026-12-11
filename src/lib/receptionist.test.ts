@@ -16,7 +16,7 @@ beforeAll(() => {
 });
 
 describe("rotas do modo recepcionista", () => {
-  it("libera agenda e caixa do dia", () => {
+  it("libera agenda, clientes, PDV e caixa do dia", () => {
     expect(isReceptionistRouteAllowed("/dashboard/agendamentos")).toBe(true);
     expect(isReceptionistRouteAllowed("/dashboard/agendamentos/novo")).toBe(
       true,
@@ -30,17 +30,23 @@ describe("rotas do modo recepcionista", () => {
     expect(isReceptionistRouteAllowed("/dashboard/financeiro/novo")).toBe(
       true,
     );
+    expect(isReceptionistRouteAllowed("/dashboard/pdv")).toBe(true);
+    expect(isReceptionistRouteAllowed("/dashboard/clientes")).toBe(true);
+    expect(isReceptionistRouteAllowed("/dashboard/clientes/novo")).toBe(
+      true,
+    );
+    expect(
+      isReceptionistRouteAllowed("/dashboard/clientes/abc-123/editar"),
+    ).toBe(true);
   });
 
   it("bloqueia dashboard completo e áreas do dono", () => {
     expect(isReceptionistRouteAllowed("/dashboard")).toBe(false);
-    expect(isReceptionistRouteAllowed("/dashboard/clientes")).toBe(false);
     expect(isReceptionistRouteAllowed("/dashboard/servicos")).toBe(false);
     expect(isReceptionistRouteAllowed("/dashboard/profissionais")).toBe(
       false,
     );
     expect(isReceptionistRouteAllowed("/dashboard/produtos")).toBe(false);
-    expect(isReceptionistRouteAllowed("/dashboard/pdv")).toBe(false);
     expect(isReceptionistRouteAllowed("/dashboard/relatorios")).toBe(false);
     expect(isReceptionistRouteAllowed("/dashboard/configuracoes")).toBe(
       false,
@@ -54,6 +60,8 @@ describe("rotas do modo recepcionista", () => {
       false,
     );
     expect(isReceptionistRouteAllowed("/dashboard/financeiro2")).toBe(false);
+    expect(isReceptionistRouteAllowed("/dashboard/pdv2")).toBe(false);
+    expect(isReceptionistRouteAllowed("/dashboard/clientes2")).toBe(false);
   });
 
   it("abre na agenda quando o módulo está ativo", () => {
@@ -88,10 +96,19 @@ describe("ações do modo recepcionista", () => {
     );
   });
 
-  it("bloqueia PDV, cadastros, cobrança, configurações e filiais", () => {
-    expect(isReceptionistActionAllowed("finalize-sale")).toBe(false);
-    expect(isReceptionistActionAllowed("complete-without-sale")).toBe(false);
-    expect(isReceptionistActionAllowed("create-client")).toBe(false);
+  it("permite vender no PDV sem concluir o atendimento", () => {
+    expect(isReceptionistActionAllowed("finalize-sale")).toBe(true);
+    expect(isReceptionistActionAllowed("complete-without-sale")).toBe(true);
+    expect(isReceptionistActionAllowed("complete-appointment")).toBe(false);
+  });
+
+  it("permite adicionar e alterar cliente, sem excluir", () => {
+    expect(isReceptionistActionAllowed("create-client")).toBe(true);
+    expect(isReceptionistActionAllowed("update-client")).toBe(true);
+    expect(isReceptionistActionAllowed("delete-client")).toBe(false);
+  });
+
+  it("bloqueia cadastros, cobrança, configurações e filiais", () => {
     expect(isReceptionistActionAllowed("update-service")).toBe(false);
     expect(isReceptionistActionAllowed("delete-professional")).toBe(false);
     expect(isReceptionistActionAllowed("create-product")).toBe(false);

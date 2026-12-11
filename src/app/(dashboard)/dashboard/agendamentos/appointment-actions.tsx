@@ -22,7 +22,7 @@ export default function AppointmentActions({
 }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
-  if (status === "completed" && salePending && !receptionistMode) {
+  if (status === "completed" && salePending) {
     return (
       <Link
         href={`/dashboard/pdv?appointmentId=${id}`}

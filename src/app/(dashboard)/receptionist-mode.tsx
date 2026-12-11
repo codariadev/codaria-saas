@@ -60,7 +60,7 @@ export default function ReceptionistModeButton({
             <DialogDescription>
               {active
                 ? "Digite a senha do dono para voltar ao acesso completo."
-                : "Digite a senha do dono para liberar só a agenda e o caixa do dia."}
+                : "Digite a senha do dono para liberar só a agenda, os clientes, o PDV e o caixa do dia."}
             </DialogDescription>
           </DialogHeader>
 

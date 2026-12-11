@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { clients } from "@/db/schema";
-import { requireCurrentTenant } from "@/lib/auth";
+import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -17,6 +17,7 @@ import { deleteClientAction } from "./actions";
 
 export default async function ClientsPage() {
   const tenant = await requireCurrentTenant();
+  const receptionistMode = await isReceptionistModeActive();
   const tenantDb = getTenantDb(tenant);
   const rows = await tenantDb
     .select()
@@ -105,11 +106,13 @@ export default async function ClientsPage() {
                         >
                           Editar
                         </Link>
-                        <DeleteButton
-                          id={client.id}
-                          label="o cliente"
-                          action={deleteClientAction}
-                        />
+                        {!receptionistMode && (
+                          <DeleteButton
+                            id={client.id}
+                            label="o cliente"
+                            action={deleteClientAction}
+                          />
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

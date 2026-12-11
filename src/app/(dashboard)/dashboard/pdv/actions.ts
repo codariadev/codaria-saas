@@ -5,7 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clients, products, transactions } from "@/db/schema";
 import type { db } from "@/db";
-import { receptionistActionError, requireCurrentTenant } from "@/lib/auth";
+import {
+  isReceptionistModeActive,
+  receptionistActionError,
+  requireCurrentTenant,
+} from "@/lib/auth";
+import { isBillingBlocked } from "@/lib/billing";
 import { getTenantDb } from "@/lib/tenant-db";
 import { getSaleAppointment } from "@/lib/appointments";
 import {
@@ -120,6 +125,15 @@ export async function finalizeSaleAction(
   const blocked = await receptionistActionError("finalize-sale");
   if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
+  if (
+    (await isReceptionistModeActive()) &&
+    (await isBillingBlocked(tenant))
+  ) {
+    return {
+      error:
+        "Sistema bloqueado por mensalidade atrasada. Chame o dono do estabelecimento.",
+    };
+  }
   if (!tenant.financeEnabled) {
     return {
       error:
@@ -238,6 +252,12 @@ export async function completeWithoutSaleAction(formData: FormData) {
     redirect("/dashboard/agendamentos");
   }
   const tenant = await requireCurrentTenant();
+  if (
+    (await isReceptionistModeActive()) &&
+    (await isBillingBlocked(tenant))
+  ) {
+    redirect("/dashboard/agendamentos");
+  }
   if (!tenant.pdvEnabled) redirect("/dashboard/agendamentos");
   const appointmentId = String(formData.get("appointmentId") ?? "");
   if (!appointmentId) redirect("/dashboard/agendamentos");

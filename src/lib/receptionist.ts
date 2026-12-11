@@ -34,6 +34,10 @@ const ALLOWED_ACTIONS = new Set<ReceptionistAction>([
   "update-appointment",
   "cancel-appointment",
   "create-transaction",
+  "finalize-sale",
+  "complete-without-sale",
+  "create-client",
+  "update-client",
   "toggle-receptionist-mode",
   "logout",
 ]);
@@ -52,7 +56,11 @@ export function isReceptionistRouteAllowed(pathname: string): boolean {
     pathname === "/dashboard/agendamentos" ||
     pathname.startsWith("/dashboard/agendamentos/") ||
     pathname === "/dashboard/financeiro" ||
-    pathname.startsWith("/dashboard/financeiro/")
+    pathname.startsWith("/dashboard/financeiro/") ||
+    pathname === "/dashboard/pdv" ||
+    pathname.startsWith("/dashboard/pdv/") ||
+    pathname === "/dashboard/clientes" ||
+    pathname.startsWith("/dashboard/clientes/")
   );
 }
 

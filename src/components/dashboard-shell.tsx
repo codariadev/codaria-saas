@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Menu,
   Package,
+  Puzzle,
   Scissors,
   Settings,
   ShoppingCart,
@@ -155,7 +156,9 @@ function SidebarContent({
           if (
             receptionistMode &&
             item.href !== "/dashboard/agendamentos" &&
-            item.href !== "/dashboard/financeiro"
+            item.href !== "/dashboard/financeiro" &&
+            item.href !== "/dashboard/clientes" &&
+            item.href !== "/dashboard/pdv"
           ) {
             return null;
           }
@@ -166,6 +169,11 @@ function SidebarContent({
           if (item.requiresReports && !canAccessReports(plan)) return null;
 
           const Icon = item.icon;
+          const isModule =
+            item.requiresFinance ||
+            item.requiresPdv ||
+            item.requiresScheduling ||
+            item.requiresReports;
           const isActive = item.href === pathname;
           const linkClass = cn(
             "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
@@ -183,6 +191,9 @@ function SidebarContent({
               >
                 <Icon className="size-4 shrink-0" />
                 {item.label}
+                {isModule && (
+                  <Puzzle className="size-3.5 shrink-0 text-gray-500" />
+                )}
                 <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
                   Em breve
                 </span>
@@ -199,6 +210,9 @@ function SidebarContent({
             >
               <Icon className="size-4 shrink-0" />
               {item.label}
+              {isModule && (
+                <Puzzle className="ml-auto size-3.5 shrink-0 text-gray-500" />
+              )}
             </Link>
           );
         })}

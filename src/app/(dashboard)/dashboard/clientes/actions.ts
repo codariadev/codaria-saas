@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clients } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { receptionistActionError, requireCurrentTenant } from "@/lib/auth";
+import {
+  isReceptionistModeActive,
+  receptionistActionError,
+  requireCurrentTenant,
+} from "@/lib/auth";
+import { isBillingBlocked } from "@/lib/billing";
 import { getTenantDb } from "@/lib/tenant-db";
 
 export type ClientFormState = { error?: string } | null;
@@ -33,6 +38,15 @@ export async function createClientAction(
   const blocked = await receptionistActionError("create-client");
   if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
+  if (
+    (await isReceptionistModeActive()) &&
+    (await isBillingBlocked(tenant))
+  ) {
+    return {
+      error:
+        "Sistema bloqueado por mensalidade atrasada. Chame o dono do estabelecimento.",
+    };
+  }
   const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
 
@@ -57,6 +71,15 @@ export async function updateClientAction(
   const blocked = await receptionistActionError("update-client");
   if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
+  if (
+    (await isReceptionistModeActive()) &&
+    (await isBillingBlocked(tenant))
+  ) {
+    return {
+      error:
+        "Sistema bloqueado por mensalidade atrasada. Chame o dono do estabelecimento.",
+    };
+  }
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
 
