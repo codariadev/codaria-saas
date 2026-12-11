@@ -78,7 +78,7 @@ export async function createManualPaymentAction(
       notificationUrl: `${baseUrl}/api/mercadopago/webhook`,
       ...(payment.kind === "implementation"
         ? { maxInstallments: 3 }
-        : {}),
+        : { maxInstallments: 1 }),
     });
     redirect(order.checkoutUrl);
   } catch (error) {

@@ -69,7 +69,7 @@ export function CancelPreapprovalButton() {
           }
         }}
       >
-        <Button type="submit" variant="outline" disabled={isPending}>
+        <Button type="submit" variant="destructive" disabled={isPending} className="text-white">
           {isPending ? "Cancelando..." : "Cancelar assinatura"}
         </Button>
       </form>

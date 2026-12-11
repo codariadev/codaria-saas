@@ -192,15 +192,15 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             {tenant ? (
-              <>
+              <div className="grid grid-cols-2 text-center m-0 p-0 ">
                 <p className="text-2xl font-semibold">{tenant.name}</p>
                 <p className="mt-1 text-sm text-gray-300">
                   {tenant.branchLabel}
                 </p>
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-3 text-xs text-gray-400">
                   Criado em {formatBrDate(tenant.createdAt)}
                 </p>
-              </>
+              </div>
             ) : (
               <>
                 <p className="text-lg font-semibold">Nenhum vínculo</p>
@@ -232,7 +232,7 @@ export default async function DashboardPage() {
                   {teamCount} {teamCount === 1 ? "pessoa" : "pessoas"}
                 </p>
                 <p className="mt-1 text-xs text-gray-400">
-                  Usuários e profissionais deste estabelecimento.
+                  Profissionais deste estabelecimento.
                 </p>
               </>
             )}
