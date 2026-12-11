@@ -12,7 +12,7 @@ import { decryptText, encryptText } from "@/lib/encryption";
 import { getTenantDb } from "@/lib/tenant-db";
 import {
   ensureMigrationsBaseline,
-  listMissingTables,
+  listMissingMigrationObjects,
   migrateTenantDb,
   provisionDatabase,
   testConnection,
@@ -223,6 +223,7 @@ export async function createClientAction(
       };
     }
     try {
+      await ensureMigrationsBaseline(databaseUrl);
       await migrateTenantDb(databaseUrl);
     } catch {
       return {
@@ -413,12 +414,26 @@ export type SyncDbState = { ok: boolean; message: string };
 
 function baselineSummary(baseline: BaselineResult): string {
   if (baseline.status === "already-tracked") {
-    return `diário já estava em dia (${baseline.total} migrations registradas)`;
+    return `diário já estava em dia (${baseline.total} migrations registradas e schema conferido)`;
   }
-  if (baseline.status === "baselined") {
-    return `${baseline.registered} de ${baseline.total} migrations registradas no diário`;
+  if (baseline.status === "fresh") {
+    return "banco novo, schema criado pelo migrador";
   }
-  return `tabelas faltando antes da sincronização: ${baseline.missingTables.join(", ")}`;
+  const parts: string[] = [];
+  if (baseline.registered > 0) {
+    parts.push(
+      `${baseline.registered} de ${baseline.total} migrations registradas no diário após conferir o schema`,
+    );
+  }
+  if (baseline.repaired > 0) {
+    parts.push(
+      `${baseline.repaired} reparada(s): ${baseline.repairedTags.join(", ")}`,
+    );
+  }
+  if (baseline.pendingMigrator > 0) {
+    parts.push(`${baseline.pendingMigrator} aplicada(s) pelo migrador`);
+  }
+  return parts.join("; ");
 }
 
 export async function syncClientDbAction(
@@ -450,16 +465,16 @@ export async function syncClientDbAction(
     }
     const baseline = await ensureMigrationsBaseline(databaseUrl);
     await migrateTenantDb(databaseUrl);
-    const stillMissing = await listMissingTables(databaseUrl);
+    const stillMissing = await listMissingMigrationObjects(databaseUrl);
     if (stillMissing.length > 0) {
       return {
         ok: false,
-        message: `O migrator rodou, mas estas tabelas continuam faltando no banco ${label}: ${stillMissing.join(", ")}. Rode pnpm db:push e clique de novo. (baseline: ${baselineSummary(baseline)})`,
+        message: `A sincronização rodou, mas estes objetos continuam faltando no banco ${label}: ${stillMissing.join(", ")}. Confira as permissões do usuário do banco e clique de novo. (sincronização: ${baselineSummary(baseline)})`,
       };
     }
     return {
       ok: true,
-      message: `Banco ${label} atualizado com as migrations mais recentes. (baseline: ${baselineSummary(baseline)})`,
+      message: `Banco ${label} atualizado com as migrations mais recentes. (sincronização: ${baselineSummary(baseline)})`,
     };
   } catch (err) {
     return {

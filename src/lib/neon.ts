@@ -4,6 +4,13 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "@/db/schema";
+import {
+  MIGRATION_SYNC_SPEC_BY_TAG,
+  MIGRATION_SYNC_SPECS,
+  planMigrationSync,
+  type MigrationState,
+  type MigrationSyncStatus,
+} from "@/lib/migration-sync";
 
 export async function testConnection(databaseUrl: string): Promise<boolean> {
   const sql = postgres(databaseUrl, { max: 1, connect_timeout: 5 });
@@ -133,34 +140,52 @@ const EXPECTED_TABLES = [
 ];
 
 export type BaselineResult = {
-  status: "already-tracked" | "baselined" | "fresh";
+  status: MigrationSyncStatus;
   registered: number;
+  repaired: number;
+  pendingMigrator: number;
   total: number;
   missingTables: string[];
+  repairedTags: string[];
 };
 
-async function findMissingTables(sql: postgres.Sql): Promise<string[]> {
-  const [check] = await sql`
-    SELECT
-      to_regclass('public.tenants') AS tenants,
-      to_regclass('public.users') AS users,
-      to_regclass('public.memberships') AS memberships,
-      to_regclass('public.services') AS services,
-      to_regclass('public.professionals') AS professionals,
-      to_regclass('public.clients') AS clients,
-      to_regclass('public.appointments') AS appointments,
-      to_regclass('public.transactions') AS transactions,
-      to_regclass('public.products') AS products
+async function findPresentObjectKeys(
+  sql: postgres.Sql,
+): Promise<Set<string>> {
+  const tables = await sql`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public'
   `;
-  return EXPECTED_TABLES.filter((table) => check[table] === null);
+  const columns = await sql`
+    SELECT table_name, column_name FROM information_schema.columns
+    WHERE table_schema = 'public'
+  `;
+  const indexes = await sql`
+    SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+  `;
+  const keys = new Set<string>();
+  for (const row of tables) keys.add(`table:${row.table_name}`);
+  for (const row of columns) {
+    keys.add(`column:${row.table_name}.${row.column_name}`);
+  }
+  for (const row of indexes) keys.add(`index:${row.indexname}`);
+  return keys;
 }
 
-export async function listMissingTables(
+function missingObjectLabels(presentKeys: Set<string>): string[] {
+  return MIGRATION_SYNC_SPECS.flatMap((spec) =>
+    spec.objects
+      .filter((object) => !presentKeys.has(object.key))
+      .map((object) => object.label),
+  );
+}
+
+export async function listMissingMigrationObjects(
   databaseUrl: string,
 ): Promise<string[]> {
   const client = postgres(databaseUrl, { max: 1 });
   try {
-    return await findMissingTables(client);
+    return missingObjectLabels(await findPresentObjectKeys(client));
   } finally {
     await client.end();
   }
@@ -171,9 +196,6 @@ export async function ensureMigrationsBaseline(
 ): Promise<BaselineResult> {
   const client = postgres(databaseUrl, { max: 1 });
   try {
-    await client`CREATE SCHEMA IF NOT EXISTS "drizzle"`;
-    await client`CREATE TABLE IF NOT EXISTS "drizzle"."__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`;
-    await client`DELETE FROM "drizzle"."__drizzle_migrations" WHERE created_at IS NULL`;
     const journal = JSON.parse(
       readFileSync("./drizzle/meta/_journal.json", "utf8"),
     ) as {
@@ -184,31 +206,91 @@ export async function ensureMigrationsBaseline(
         "Journal de migrations vazio em ./drizzle/meta/_journal.json",
       );
     }
-    const rows =
-      await client`SELECT hash, created_at FROM "drizzle"."__drizzle_migrations"`;
-    const tracked = new Set(rows.map((row) => Number(row.created_at)));
-    const missingEntries = journal.entries.filter(
-      (entry) => !tracked.has(entry.when),
-    );
-    const missingTables = await findMissingTables(client);
-    if (missingTables.length > 0) {
+    const [journalTable] = await client`
+      SELECT to_regclass('drizzle.__drizzle_migrations') AS regclass
+    `;
+    const tracked = new Set<number>();
+    if (journalTable.regclass !== null) {
+      await client`DELETE FROM "drizzle"."__drizzle_migrations" WHERE created_at IS NULL`;
+      const rows =
+        await client`SELECT created_at FROM "drizzle"."__drizzle_migrations"`;
+      for (const row of rows) tracked.add(Number(row.created_at));
+    }
+    const presentKeys = await findPresentObjectKeys(client);
+    const states: MigrationState[] = journal.entries.map((entry) => {
+      const spec = MIGRATION_SYNC_SPEC_BY_TAG.get(entry.tag);
+      if (!spec) {
+        return {
+          tag: entry.tag,
+          when: entry.when,
+          tracked: tracked.has(entry.when),
+          known: false,
+          objectsPresent: null,
+          missingObjects: [],
+        };
+      }
+      const missing = spec.objects.filter(
+        (object) => !presentKeys.has(object.key),
+      );
       return {
-        status: "fresh",
+        tag: entry.tag,
+        when: entry.when,
+        tracked: tracked.has(entry.when),
+        known: true,
+        objectsPresent: missing.length === 0,
+        missingObjects: missing.map((object) => object.label),
+      };
+    });
+    const plan = planMigrationSync(states);
+    const missingTables = EXPECTED_TABLES.filter(
+      (table) => !presentKeys.has(`table:${table}`),
+    );
+    if (plan.status === "fresh" || plan.status === "already-tracked") {
+      return {
+        status: plan.status,
         registered: 0,
-        total: journal.entries.length,
+        repaired: 0,
+        pendingMigrator: plan.pendingMigrator,
+        total: plan.total,
         missingTables,
+        repairedTags: [],
       };
     }
-    for (const entry of missingEntries) {
-      const sqlText = readFileSync(`./drizzle/${entry.tag}.sql`, "utf8");
-      const hash = createHash("sha256").update(sqlText).digest("hex");
-      await client`INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES (${hash}, ${entry.when})`;
+    const repairedTags: string[] = [];
+    for (const entry of plan.entries) {
+      if (entry.action !== "repair" && entry.action !== "repair-register") {
+        continue;
+      }
+      const spec = MIGRATION_SYNC_SPEC_BY_TAG.get(entry.tag);
+      if (!spec) continue;
+      for (const object of spec.objects) {
+        if (!presentKeys.has(object.key)) {
+          await client.unsafe(object.repair);
+        }
+      }
+      repairedTags.push(entry.tag);
+    }
+    const toRegister = plan.entries.filter(
+      (entry) =>
+        entry.action === "register" || entry.action === "repair-register",
+    );
+    if (toRegister.length > 0) {
+      await client`CREATE SCHEMA IF NOT EXISTS "drizzle"`;
+      await client`CREATE TABLE IF NOT EXISTS "drizzle"."__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`;
+      for (const entry of toRegister) {
+        const sqlText = readFileSync(`./drizzle/${entry.tag}.sql`, "utf8");
+        const hash = createHash("sha256").update(sqlText).digest("hex");
+        await client`INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES (${hash}, ${entry.when})`;
+      }
     }
     return {
-      status: missingEntries.length > 0 ? "baselined" : "already-tracked",
-      registered: missingEntries.length,
-      total: journal.entries.length,
-      missingTables: [],
+      status: plan.status,
+      registered: plan.registered,
+      repaired: plan.repaired,
+      pendingMigrator: plan.pendingMigrator,
+      total: plan.total,
+      missingTables,
+      repairedTags,
     };
   } finally {
     await client.end();
