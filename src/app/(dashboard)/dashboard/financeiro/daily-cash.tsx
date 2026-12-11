@@ -1,6 +1,18 @@
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
-import { listTransactions, type TenantRow } from "@/lib/finance";
+import {
+  getTransactionsSummary,
+  listTransactions,
+  type TenantRow,
+} from "@/lib/finance";
+import PaginationControls from "@/components/pagination-controls";
+import {
+  PAGE_SIZE,
+  clampPage,
+  pageCount,
+  pageOffset,
+  parsePageParam,
+} from "@/lib/pagination";
 import { formatBrDayHeading, todayRangeBrt } from "@/lib/timezone";
 import {
   Card,
@@ -21,27 +33,27 @@ import TransactionActions from "./transaction-actions";
 export default async function DailyCash({
   tenant,
   canDeleteTransactions = true,
+  pageParam,
 }: {
   tenant: TenantRow;
   canDeleteTransactions?: boolean;
+  pageParam?: string;
 }) {
   const { from, to } = todayRangeBrt();
-  const rows = await listTransactions(tenant, from, to);
-
-  let incomeCents = 0;
-  let expenseCents = 0;
-  let incomeCount = 0;
-  let expenseCount = 0;
-  for (const row of rows) {
-    if (row.type === "income") {
-      incomeCents += row.amountCents;
-      incomeCount += 1;
-    } else {
-      expenseCents += row.amountCents;
-      expenseCount += 1;
-    }
-  }
-  const balanceCents = incomeCents - expenseCents;
+  const summary = await getTransactionsSummary(tenant, from, to);
+  const total = summary.incomeCount + summary.expenseCount;
+  const page = clampPage(parsePageParam(pageParam), total);
+  const rows = await listTransactions(tenant, from, to, {
+    limit: PAGE_SIZE,
+    offset: pageOffset(page),
+  });
+  const {
+    incomeCents,
+    expenseCents,
+    incomeCount,
+    expenseCount,
+    balanceCents,
+  } = summary;
 
   return (
     <div className="space-y-6">
@@ -120,7 +132,7 @@ export default async function DailyCash({
 
       <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
         <CardContent className="p-0">
-          {rows.length === 0 ? (
+          {total === 0 ? (
             <div className="px-4 py-12 text-center">
               <p className="font-medium">Nenhum lançamento hoje</p>
               <p className="mt-1 text-sm text-gray-400">
@@ -213,6 +225,12 @@ export default async function DailyCash({
           )}
         </CardContent>
       </Card>
+
+      <PaginationControls
+        basePath="/dashboard/financeiro"
+        page={page}
+        totalPages={pageCount(total)}
+      />
     </div>
   );
 }

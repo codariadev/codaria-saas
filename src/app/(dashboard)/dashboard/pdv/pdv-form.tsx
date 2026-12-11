@@ -1,13 +1,22 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCents } from "@/lib/money";
 import { computeSaleTotals, type SaleItem } from "@/lib/pdv";
-import { completeWithoutSaleAction, finalizeSaleAction } from "./actions";
+import {
+  completeAppointmentForPdvAction,
+  completeWithoutSaleAction,
+  finalizeSaleAction,
+  listClientPendingAppointmentsAction,
+  searchPdvClientsAction,
+  searchPdvProductsAction,
+  type PdvClientOption,
+  type PdvPendingAppointment,
+} from "./actions";
 
 export type PdvProduct = {
   id: string;
@@ -16,16 +25,18 @@ export type PdvProduct = {
   quantity: number;
 };
 
-export type PdvClient = {
-  id: string;
-  name: string;
-};
-
 const inputClass =
   "border-white/20 bg-white/5 text-white placeholder:text-gray-500";
 
-const selectClass =
-  "w-full rounded-xl border border-white/20 bg-white/5 px-2.5 py-2 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-brand";
+function formatPendingDate(iso: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
 
 export default function PdvForm({
   mode,
@@ -37,7 +48,9 @@ export default function PdvForm({
   dateLabel,
   dayParam,
   products,
-  clients,
+  receptionistMode = false,
+  initialItems = [],
+  initialItemProducts = [],
 }: {
   mode: "appointment" | "standalone";
   appointmentId?: string;
@@ -48,25 +61,46 @@ export default function PdvForm({
   dateLabel?: string;
   dayParam?: string;
   products: PdvProduct[];
-  clients?: PdvClient[];
+  receptionistMode?: boolean;
+  initialItems?: SaleItem[];
+  initialItemProducts?: PdvProduct[];
 }) {
   const isStandalone = mode === "standalone";
   const [search, setSearch] = useState("");
-  const [items, setItems] = useState<SaleItem[]>([]);
-  const [clientId, setClientId] = useState("");
+  const [suggestions, setSuggestions] = useState<PdvProduct[]>(products);
+  const [knownProducts, setKnownProducts] = useState<PdvProduct[]>(() => [
+    ...initialItemProducts,
+    ...products.filter(
+      (product) =>
+        !initialItemProducts.some((known) => known.id === product.id),
+    ),
+  ]);
+  const [items, setItems] = useState<SaleItem[]>(initialItems);
+  const [clientQuery, setClientQuery] = useState("");
+  const [clientResults, setClientResults] = useState<PdvClientOption[]>([]);
+  const [selectedClient, setSelectedClient] =
+    useState<PdvClientOption | null>(null);
+  const [pendingAppointments, setPendingAppointments] = useState<
+    PdvPendingAppointment[]
+  >([]);
   const [state, formAction, pending] = useActionState(finalizeSaleAction, null);
+  const productSearchRef = useRef<HTMLInputElement>(null);
+  const productRequestRef = useRef(0);
+  const clientRequestRef = useRef(0);
+
+  function focusProductSearch() {
+    productSearchRef.current?.focus();
+  }
+
+  useEffect(() => {
+    focusProductSearch();
+  }, []);
 
   const byId = useMemo(
-    () => new Map(products.map((product) => [product.id, product])),
-    [products],
+    () => new Map(knownProducts.map((product) => [product.id, product])),
+    [knownProducts],
   );
-  const visible = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return products;
-    return products.filter((product) =>
-      product.name.toLowerCase().includes(query),
-    );
-  }, [products, search]);
+  const visible = suggestions.slice(0, 3);
   const totals = useMemo(
     () =>
       computeSaleTotals(
@@ -79,12 +113,66 @@ export default function PdvForm({
     [servicePriceCents, items, byId],
   );
   const headerClient = isStandalone
-    ? (clients?.find((client) => client.id === clientId)?.name ??
-      "Venda avulsa")
+    ? (selectedClient?.name ?? "Venda avulsa")
     : (clientName ?? "Venda");
   const headerSubtitle = isStandalone
-    ? "Venda avulsa — sem agendamento"
+    ? selectedClient
+      ? "Venda avulsa — cliente identificado"
+      : "Venda avulsa — sem agendamento"
     : `${professionalName ?? ""} — ${dateLabel ?? ""}`;
+
+  function rememberProducts(found: PdvProduct[]) {
+    setKnownProducts((current) => {
+      const merged = new Map(current.map((product) => [product.id, product]));
+      for (const product of found) merged.set(product.id, product);
+      return [...merged.values()];
+    });
+  }
+
+  function handleProductSearch(value: string) {
+    setSearch(value);
+    const request = ++productRequestRef.current;
+    window.setTimeout(async () => {
+      if (request !== productRequestRef.current) return;
+      const found = await searchPdvProductsAction(value);
+      if (request !== productRequestRef.current) return;
+      setSuggestions(found.slice(0, 3));
+      rememberProducts(found);
+    }, 250);
+  }
+
+  function handleClientSearch(value: string) {
+    setClientQuery(value);
+    const request = ++clientRequestRef.current;
+    if (value.trim().length < 2) {
+      setClientResults([]);
+      return;
+    }
+    window.setTimeout(async () => {
+      if (request !== clientRequestRef.current) return;
+      const found = await searchPdvClientsAction(value);
+      if (request !== clientRequestRef.current) return;
+      setClientResults(found);
+    }, 250);
+  }
+
+  async function selectClient(client: PdvClientOption) {
+    setSelectedClient(client);
+    setClientQuery("");
+    setClientResults([]);
+    setPendingAppointments([]);
+    focusProductSearch();
+    const found = await listClientPendingAppointmentsAction(client.id);
+    setPendingAppointments(found);
+  }
+
+  function clearClient() {
+    setSelectedClient(null);
+    setClientQuery("");
+    setClientResults([]);
+    setPendingAppointments([]);
+    focusProductSearch();
+  }
 
   function addProduct(product: PdvProduct) {
     if (product.quantity <= 0) return;
@@ -100,6 +188,7 @@ export default function PdvForm({
       }
       return [...current, { productId: product.id, quantity: 1 }];
     });
+    focusProductSearch();
   }
 
   function changeQuantity(productId: string, delta: number) {
@@ -116,12 +205,14 @@ export default function PdvForm({
         item.productId === productId ? { ...item, quantity: next } : item,
       );
     });
+    focusProductSearch();
   }
 
   function removeItem(productId: string) {
     setItems((current) =>
       current.filter((item) => item.productId !== productId),
     );
+    focusProductSearch();
   }
 
   const finalizeDisabled = pending || (isStandalone && items.length === 0);
@@ -145,19 +236,127 @@ export default function PdvForm({
                 >
                   Cliente (opcional)
                 </label>
-                <select
-                  id="pdv-client"
-                  value={clientId}
-                  onChange={(event) => setClientId(event.target.value)}
-                  className={selectClass}
-                >
-                  <option value="">Venda avulsa (sem cliente)</option>
-                  {(clients ?? []).map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.name}
-                    </option>
-                  ))}
-                </select>
+                {selectedClient ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/5 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-white">
+                        {selectedClient.name}
+                      </p>
+                      {selectedClient.phone && (
+                        <p className="text-xs text-gray-400">
+                          {selectedClient.phone}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearClient}
+                      className="shrink-0 text-gray-300 hover:bg-white/5 hover:text-white"
+                    >
+                      Limpar
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <Input
+                      id="pdv-client"
+                      value={clientQuery}
+                      onChange={(event) =>
+                        handleClientSearch(event.target.value)
+                      }
+                      placeholder="Buscar cliente por nome ou telefone..."
+                      aria-label="Buscar cliente"
+                      className={inputClass}
+                    />
+                    {clientResults.length > 0 && (
+                      <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-white/10 bg-surface shadow-lg shadow-black/40">
+                        {clientResults.map((client) => (
+                          <button
+                            key={client.id}
+                            type="button"
+                            onClick={() => selectClient(client)}
+                            className="block w-full px-3 py-2 text-left hover:bg-white/5"
+                          >
+                            <span className="block truncate text-sm font-medium text-white">
+                              {client.name}
+                            </span>
+                            {client.phone && (
+                              <span className="block text-xs text-gray-400">
+                                {client.phone}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {selectedClient && pendingAppointments.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                      Agendamentos pendentes deste cliente
+                    </p>
+                    <div className="mt-1 divide-y divide-white/10">
+                      {pendingAppointments.map((appointment) => (
+                        <div
+                          key={appointment.id}
+                          className="flex items-center justify-between gap-2 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-white">
+                              {appointment.serviceName} ·{" "}
+                              {formatCents(appointment.servicePriceCents)}
+                            </p>
+                            <p className="text-xs text-gray-400">
+                              {appointment.status === "completed"
+                                ? "Venda pendente"
+                                : "Agendado para hoje"}{" "}
+                              · {formatPendingDate(appointment.startsAt)} ·{" "}
+                              {appointment.professionalName}
+                            </p>
+                          </div>
+                          {appointment.status === "completed" ? (
+                            <Link
+                              href={`/dashboard/pdv?appointmentId=${appointment.id}&items=${encodeURIComponent(JSON.stringify(items))}`}
+                              className="shrink-0 rounded-md px-2 py-1.5 text-sm font-medium text-brand hover:bg-brand/10"
+                            >
+                              Abrir venda
+                            </Link>
+                          ) : (
+                            <form action={completeAppointmentForPdvAction}>
+                              <input
+                                type="hidden"
+                                name="appointmentId"
+                                value={appointment.id}
+                              />
+                              <input
+                                type="hidden"
+                                name="items"
+                                value={JSON.stringify(items)}
+                              />
+                              <Button
+                                type="submit"
+                                variant="ghost"
+                                size="sm"
+                                disabled={receptionistMode}
+                                title={
+                                  receptionistMode
+                                    ? "Concluir agendamento é com o dono ou o profissional"
+                                    : undefined
+                                }
+                                className="shrink-0 text-brand hover:bg-brand/10 hover:text-brand"
+                              >
+                                Concluir e abrir
+                              </Button>
+                            </form>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -274,7 +473,11 @@ export default function PdvForm({
                 value={appointmentId ?? ""}
               />
               {isStandalone && (
-                <input type="hidden" name="clientId" value={clientId} />
+                <input
+                  type="hidden"
+                  name="clientId"
+                  value={selectedClient?.id ?? ""}
+                />
               )}
               <input
                 type="hidden"
@@ -330,8 +533,9 @@ export default function PdvForm({
             <CardTitle className="text-base text-white">Produtos</CardTitle>
             <div className="mt-3">
               <Input
+                ref={productSearchRef}
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => handleProductSearch(event.target.value)}
                 placeholder="Buscar produto..."
                 aria-label="Buscar produto"
                 className={inputClass}
@@ -339,7 +543,7 @@ export default function PdvForm({
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            {products.length === 0 ? (
+            {visible.length === 0 && search.trim() === "" ? (
               <div className="px-4 py-12 text-center">
                 <p className="font-medium">Nenhum produto cadastrado</p>
                 <p className="mt-1 text-sm text-gray-400">

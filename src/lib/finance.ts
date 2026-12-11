@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import {
   appointments,
   clients,
@@ -86,9 +86,10 @@ export async function listTransactions(
   tenant: TenantRow,
   from: Date,
   to: Date,
+  pagination?: { limit: number; offset: number },
 ): Promise<TransactionRow[]> {
   const tenantDb = getTenantDb(tenant);
-  const rows = await tenantDb
+  const query = tenantDb
     .select({
       id: transactions.id,
       type: transactions.type,
@@ -111,7 +112,11 @@ export async function listTransactions(
         lt(transactions.date, to),
       ),
     )
-    .orderBy(desc(transactions.date), desc(transactions.createdAt));
+    .orderBy(desc(transactions.date), desc(transactions.createdAt))
+    .$dynamic();
+  const rows = pagination
+    ? await query.limit(pagination.limit).offset(pagination.offset)
+    : await query;
 
   return rows.map((row) => ({
     ...row,
@@ -128,34 +133,47 @@ export type MonthlySummary = {
   expenseCount: number;
 };
 
+export async function getTransactionsSummary(
+  tenant: TenantRow,
+  from: Date,
+  to: Date,
+): Promise<MonthlySummary> {
+  const tenantDb = getTenantDb(tenant);
+  const [row] = await tenantDb
+    .select({
+      incomeCents: sql<number>`coalesce(sum(case when ${transactions.type} = 'income' then ${transactions.amountCents} else 0 end), 0)::int`,
+      expenseCents: sql<number>`coalesce(sum(case when ${transactions.type} = 'expense' then ${transactions.amountCents} else 0 end), 0)::int`,
+      commissionCents: sql<number>`coalesce(sum(case when ${transactions.type} = 'income' then coalesce(${transactions.commissionCents}, 0) else 0 end), 0)::int`,
+      incomeCount: sql<number>`count(*) filter (where ${transactions.type} = 'income')::int`,
+      expenseCount: sql<number>`count(*) filter (where ${transactions.type} = 'expense')::int`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.tenantId, tenant.id),
+        gte(transactions.date, from),
+        lt(transactions.date, to),
+      ),
+    );
+  const incomeCents = row?.incomeCents ?? 0;
+  const expenseCents = row?.expenseCents ?? 0;
+  return {
+    incomeCents,
+    expenseCents,
+    balanceCents: incomeCents - expenseCents,
+    commissionCents: row?.commissionCents ?? 0,
+    incomeCount: row?.incomeCount ?? 0,
+    expenseCount: row?.expenseCount ?? 0,
+  };
+}
+
 export async function getMonthlySummary(
   tenant: TenantRow,
   year: number,
   month: number,
 ): Promise<MonthlySummary> {
   const { from, to } = monthRangeBrt(year, month);
-  const rows = await listTransactions(tenant, from, to);
-
-  const summary: MonthlySummary = {
-    incomeCents: 0,
-    expenseCents: 0,
-    balanceCents: 0,
-    commissionCents: 0,
-    incomeCount: 0,
-    expenseCount: 0,
-  };
-  for (const row of rows) {
-    if (row.type === "income") {
-      summary.incomeCents += row.amountCents;
-      summary.incomeCount += 1;
-      summary.commissionCents += row.commissionCents ?? 0;
-    } else {
-      summary.expenseCents += row.amountCents;
-      summary.expenseCount += 1;
-    }
-  }
-  summary.balanceCents = summary.incomeCents - summary.expenseCents;
-  return summary;
+  return getTransactionsSummary(tenant, from, to);
 }
 
 export type CommissionRow = {

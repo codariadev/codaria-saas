@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, lt } from "drizzle-orm";
 import { getTenantDb, type TenantDbRef } from "@/lib/tenant-db";
 import { appointments, AppointmentStatus, clients, professionals, services, transactions } from "@/db/schema";
 
@@ -60,15 +60,54 @@ export async function getSaleAppointment(
     return { ...row, status: row.status as AppointmentStatus };
 }
 
+export async function countAppointments(
+    tenant: TenantDbRef,
+    from: Date,
+    to: Date,
+): Promise<number> {
+    const tenantDb = getTenantDb(tenant);
+    const [row] = await tenantDb
+        .select({ value: count() })
+        .from(appointments)
+        .where(
+            and(
+                eq(appointments.tenantId, tenant.id),
+                gte(appointments.startsAt, from),
+                lt(appointments.startsAt, to),
+            ),
+        );
+    return row?.value ?? 0;
+}
+
+export async function listAppointmentStarts(
+    tenant: TenantDbRef,
+    from: Date,
+    to: Date,
+): Promise<Date[]> {
+    const tenantDb = getTenantDb(tenant);
+    const rows = await tenantDb
+        .select({ startsAt: appointments.startsAt })
+        .from(appointments)
+        .where(
+            and(
+                eq(appointments.tenantId, tenant.id),
+                gte(appointments.startsAt, from),
+                lt(appointments.startsAt, to),
+            ),
+        );
+    return rows.map((row) => row.startsAt);
+}
+
 export async function listAppointments(
     tenant: TenantDbRef,
     from: Date,
     to: Date,
+    pagination?: { limit: number; offset: number },
 ): Promise<AppointmentRow[]> {
     const tenantDb = getTenantDb(tenant);
     const tenantId = tenant.id;
 
-    const rows = await tenantDb
+    const query = tenantDb
         .select({
             id: appointments.id,
             startsAt: appointments.startsAt,
@@ -102,7 +141,11 @@ export async function listAppointments(
                 lt(appointments.startsAt, to),
             ),
         )
-        .orderBy(asc(appointments.startsAt));
+        .orderBy(asc(appointments.startsAt))
+        .$dynamic();
+    const rows = pagination
+        ? await query.limit(pagination.limit).offset(pagination.offset)
+        : await query;
 
     const completedIds = rows
         .filter((row) => row.status === "completed")

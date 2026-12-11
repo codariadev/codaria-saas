@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, lte } from "drizzle-orm";
 import { products } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
@@ -16,6 +16,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import DeleteButton from "@/components/delete-button";
+import PaginationControls from "@/components/pagination-controls";
+import {
+  PAGE_SIZE,
+  clampPage,
+  pageCount,
+  pageOffset,
+  parsePageParam,
+} from "@/lib/pagination";
 import { deleteProductAction } from "./actions";
 
 const statusBadge: Record<StockStatus, { label: string; className: string }> = {
@@ -36,19 +44,36 @@ const statusBadge: Record<StockStatus, { label: string; className: string }> = {
   },
 };
 
-export default async function StockPage() {
+export default async function StockPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const tenant = await requireCurrentTenant();
   if (!tenant.pdvEnabled) redirect("/dashboard");
+  const { page: pageParam } = await searchParams;
   const tenantDb = getTenantDb(tenant);
+  const [{ value: total }] = await tenantDb
+    .select({ value: count() })
+    .from(products)
+    .where(eq(products.tenantId, tenant.id));
+  const [{ value: lowCount }] = await tenantDb
+    .select({ value: count() })
+    .from(products)
+    .where(
+      and(
+        eq(products.tenantId, tenant.id),
+        lte(products.quantity, products.minQuantity),
+      ),
+    );
+  const page = clampPage(parsePageParam(pageParam), total);
   const rows = await tenantDb
     .select()
     .from(products)
     .where(eq(products.tenantId, tenant.id))
-    .orderBy(asc(products.name));
-
-  const lowCount = rows.filter(
-    (row) => getStockStatus(row.quantity, row.minQuantity) !== "ok",
-  ).length;
+    .orderBy(asc(products.name))
+    .limit(PAGE_SIZE)
+    .offset(pageOffset(page));
 
   return (
     <div className="space-y-6">
@@ -56,9 +81,9 @@ export default async function StockPage() {
         <div>
           <h2 className="text-2xl font-semibold">Produtos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {rows.length === 0
+            {total === 0
               ? "Nenhum produto cadastrado ainda."
-              : `${rows.length} ${rows.length === 1 ? "produto" : "produtos"} em ${tenant.name}.`}
+              : `${total} ${total === 1 ? "produto" : "produtos"} em ${tenant.name}.`}
             {lowCount > 0 &&
               ` ${lowCount} ${lowCount === 1 ? "precisa" : "precisam"} de atenção.`}
           </p>
@@ -73,7 +98,7 @@ export default async function StockPage() {
 
       <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
         <CardContent className="p-0">
-          {rows.length === 0 ? (
+          {total === 0 ? (
             <div className="px-4 py-12 text-center">
               <p className="font-medium">Nenhum produto por aqui ainda</p>
               <p className="mt-1 text-sm text-gray-400">
@@ -166,6 +191,12 @@ export default async function StockPage() {
           )}
         </CardContent>
       </Card>
+
+      <PaginationControls
+        basePath="/dashboard/produtos"
+        page={page}
+        totalPages={pageCount(total)}
+      />
     </div>
   );
 }
