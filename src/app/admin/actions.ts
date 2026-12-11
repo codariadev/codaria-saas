@@ -122,6 +122,7 @@ export async function createClientAction(
   const databaseUrl = String(formData.get("databaseUrl") ?? "").trim();
   const financeEnabled = formData.get("financeEnabled") === "on";
   const pdvEnabled = formData.get("pdvEnabled") === "on";
+  const schedulingEnabled = formData.get("schedulingEnabled") === "on";
   const billing = parseBillingFields(formData);
 
   if (pdvEnabled && !financeEnabled) {
@@ -227,6 +228,7 @@ export async function createClientAction(
       dbUrlEncrypted,
       financeEnabled,
       pdvEnabled,
+      schedulingEnabled,
       plan: billing.plan,
       whatsappEnabled: billing.whatsappEnabled,
       billingMethod: billing.billingMethod,
@@ -245,6 +247,7 @@ export async function createClientAction(
       dbMode: "dedicated",
       financeEnabled: tenant.financeEnabled,
       pdvEnabled: tenant.pdvEnabled,
+      schedulingEnabled: tenant.schedulingEnabled,
       plan: tenant.plan,
       whatsappEnabled: tenant.whatsappEnabled,
       billingMethod: tenant.billingMethod,
@@ -277,6 +280,7 @@ export async function updateClientAction(
   const address = String(formData.get("address") ?? "").trim() || null;
   const financeEnabled = formData.get("financeEnabled") === "on";
   const pdvEnabled = formData.get("pdvEnabled") === "on";
+  const schedulingEnabled = formData.get("schedulingEnabled") === "on";
   const billing = parseBillingFields(formData);
 
   if (!id) return { error: "Cliente não encontrado." };
@@ -322,6 +326,7 @@ export async function updateClientAction(
       address,
       financeEnabled,
       pdvEnabled,
+      schedulingEnabled,
       plan: billing.plan,
       whatsappEnabled: billing.whatsappEnabled,
       billingMethod: billing.billingMethod,

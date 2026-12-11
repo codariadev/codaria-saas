@@ -28,6 +28,7 @@ type NavItem = {
   soon?: boolean;
   requiresFinance?: boolean;
   requiresPdv?: boolean;
+  requiresScheduling?: boolean;
   requiresOwner?: boolean;
 };
 
@@ -39,7 +40,12 @@ const NAV_ITEMS: NavItem[] = [
     requiresPdv: true,
   },
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Agendamentos", href: "/dashboard/agendamentos", icon: CalendarDays },
+  {
+    label: "Agendamentos",
+    href: "/dashboard/agendamentos",
+    icon: CalendarDays,
+    requiresScheduling: true,
+  },
   { label: "Clientes", href: "/dashboard/clientes", icon: Users },
   { label: "Profissionais", href: "/dashboard/profissionais", icon: Scissors },
   { label: "Serviços", href: "/dashboard/servicos", icon: ClipboardList },
@@ -71,6 +77,7 @@ function SidebarContent({
   currentTenantId,
   financeEnabled,
   pdvEnabled,
+  schedulingEnabled,
   isOwner,
   onNavigate,
 }: {
@@ -79,6 +86,7 @@ function SidebarContent({
   currentTenantId: string;
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  schedulingEnabled: boolean;
   isOwner: boolean;
   onNavigate?: () => void;
 }) {
@@ -126,6 +134,7 @@ function SidebarContent({
         {NAV_ITEMS.map((item) => {
           if (item.requiresFinance && !financeEnabled) return null;
           if (item.requiresPdv && !pdvEnabled) return null;
+          if (item.requiresScheduling && !schedulingEnabled) return null;
           if (item.requiresOwner && !isOwner) return null;
 
           const Icon = item.icon;
@@ -182,6 +191,7 @@ export default function DashboardShell({
   currentTenantId,
   financeEnabled,
   pdvEnabled,
+  schedulingEnabled,
   logoutButton,
   children,
 }: {
@@ -192,6 +202,7 @@ export default function DashboardShell({
   currentTenantId: string;
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  schedulingEnabled: boolean;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -210,6 +221,7 @@ export default function DashboardShell({
           currentTenantId={currentTenantId}
           financeEnabled={financeEnabled}
           pdvEnabled={pdvEnabled}
+          schedulingEnabled={schedulingEnabled}
           isOwner={isOwner}
         />
       </aside>
@@ -236,6 +248,7 @@ export default function DashboardShell({
               currentTenantId={currentTenantId}
               financeEnabled={financeEnabled}
               pdvEnabled={pdvEnabled}
+              schedulingEnabled={schedulingEnabled}
               isOwner={isOwner}
               onNavigate={() => setMenuOpen(false)}
             />

@@ -14,6 +14,7 @@ export type AdminTenantRow = {
   dbMode: "shared" | "dedicated";
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  schedulingEnabled: boolean;
   plan: "essencial" | "profissional";
   whatsappEnabled: boolean;
   billingMethod: "manual" | "recorrente";
@@ -34,6 +35,7 @@ export async function listAllTenants(): Promise<AdminTenantRow[]> {
       dbMode: tenants.dbMode,
       financeEnabled: tenants.financeEnabled,
       pdvEnabled: tenants.pdvEnabled,
+      schedulingEnabled: tenants.schedulingEnabled,
       plan: tenants.plan,
       whatsappEnabled: tenants.whatsappEnabled,
       billingMethod: tenants.billingMethod,

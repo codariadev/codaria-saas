@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { formatCents } from "@/lib/money";
 import { requireCurrentTenant } from "@/lib/auth";
+import { isSchedulingEnabled } from "@/lib/scheduling";
 import { listAppointments, type AppointmentRow } from "@/lib/appointments";
 import type { AppointmentStatus } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
@@ -150,6 +152,7 @@ export default async function AppointmentsPage({
   searchParams: Promise<{ data?: string; vista?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
+  if (!isSchedulingEnabled(tenant)) redirect("/dashboard");
   const { data, vista } = await searchParams;
   const view = vista === "semana" ? "semana" : "dia";
   const day = parseDayParam(data);

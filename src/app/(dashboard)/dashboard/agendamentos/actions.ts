@@ -9,6 +9,7 @@ import { getTenantDb } from "@/lib/tenant-db";
 import { requireCurrentTenant } from "@/lib/auth";
 import { recordAppointmentIncome } from "@/lib/finance";
 import { shouldUsePdvFlow } from "@/lib/pdv";
+import { isSchedulingEnabled } from "@/lib/scheduling";
 import { brtParts, parseBrDateTime } from "@/lib/timezone";
 
 export type AppointmentFormState = { error?: string } | null;
@@ -30,6 +31,11 @@ export async function createAppointmentAction(
 ): Promise<AppointmentFormState> {
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
+  if (!isSchedulingEnabled(tenant)) {
+    return {
+      error: "O módulo Agendamento não está habilitado para este estabelecimento.",
+    };
+  }
   const fields = readFields(formData);
 
   if (!fields.clientId || !fields.professionalId || !fields.serviceId) {
@@ -130,6 +136,7 @@ async function setAppointmentStatus(
 ) {
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
+  if (!isSchedulingEnabled(tenant)) redirect("/dashboard");
 
   const [existing] = await tenantDb
     .select({ id: appointments.id, status: appointments.status })

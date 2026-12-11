@@ -16,6 +16,7 @@ export type AdminClientInitial = {
   dbMode: "shared" | "dedicated";
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  schedulingEnabled: boolean;
   plan?: "essencial" | "profissional";
   whatsappEnabled?: boolean;
   billingMethod?: "manual" | "recorrente";
@@ -28,6 +29,7 @@ export type AdminClientPreset = {
   ownerEmail: string;
   financeEnabled: boolean;
   pdvEnabled: boolean;
+  schedulingEnabled: boolean;
   plan: "essencial" | "profissional";
   whatsappEnabled: boolean;
   billingMethod: "manual" | "recorrente";
@@ -82,6 +84,9 @@ export default function ClientForm({
   );
   const [pdvEnabled, setPdvEnabled] = useState(
     initial?.pdvEnabled ?? preset?.pdvEnabled ?? false,
+  );
+  const [schedulingEnabled, setSchedulingEnabled] = useState(
+    initial?.schedulingEnabled ?? preset?.schedulingEnabled ?? true,
   );
   const [plan, setPlan] = useState<"essencial" | "profissional">(
     initial?.plan ?? preset?.plan ?? "essencial",
@@ -377,8 +382,8 @@ export default function ClientForm({
             <span>
               <span className="font-medium text-white">Essencial</span>
               <span className="block text-xs text-gray-400">
-                R$ 200,00/mês. Sem criar filial, sem Produtos e PDV, sem
-                Relatórios, sem WhatsApp.
+                R$ 200,00/mês. Preço base — os módulos são escolhidos
+                abaixo.
               </span>
             </span>
           </label>
@@ -394,7 +399,8 @@ export default function ClientForm({
             <span>
               <span className="font-medium text-white">Profissional</span>
               <span className="block text-xs text-gray-400">
-                R$ 350,00/mês. Tudo, menos o WhatsApp.
+                R$ 350,00/mês. Preço base — os módulos são escolhidos
+                abaixo.
               </span>
             </span>
           </label>
@@ -486,8 +492,8 @@ export default function ClientForm({
               Módulo Financeiro
             </span>
             <span className="block text-xs text-gray-400">
-              Faz parte do plano contratado. Desmarcado, o cliente não vê o
-              Financeiro nem os Relatórios.
+              Desmarcado, o cliente não vê o Financeiro nem os
+              Relatórios.
             </span>
           </span>
         </label>
@@ -517,6 +523,28 @@ export default function ClientForm({
                 Habilite o módulo Financeiro para incluir o PDV.
               </span>
             )}
+          </span>
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            name="schedulingEnabled"
+            checked={schedulingEnabled}
+            onChange={(e) => setSchedulingEnabled(e.target.checked)}
+            className="mt-0.5 size-4 accent-brand"
+          />
+          <span>
+            <span className="font-medium text-white">
+              Módulo Agendamento
+            </span>
+            <span className="block text-xs text-gray-400">
+              Agenda de horários com cliente, profissional e serviço.
+              Desmarcado, o cliente não vê Agendamentos nem consegue criar
+              novos agendamentos.
+            </span>
           </span>
         </label>
       </div>

@@ -95,12 +95,15 @@ export default async function DashboardPage() {
   const modules = [
     {
       title: "Agendamentos de hoje",
-      description:
-        todayAppointments === 0
+      description: tenant?.schedulingEnabled
+        ? todayAppointments === 0
           ? "Nenhum agendamento para hoje."
-          : `${todayAppointments} ${todayAppointments === 1 ? "agendamento" : "agendamentos"} para hoje.`,
+          : `${todayAppointments} ${todayAppointments === 1 ? "agendamento" : "agendamentos"} para hoje.`
+        : "Módulo não incluído no plano deste estabelecimento.",
       icon: CalendarDays,
-      href: "/dashboard/agendamentos",
+      href: tenant?.schedulingEnabled
+        ? "/dashboard/agendamentos"
+        : undefined,
       soon: false,
       count: todayAppointments,
     },

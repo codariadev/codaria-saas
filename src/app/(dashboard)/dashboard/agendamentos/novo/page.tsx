@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { clients, services } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
+import { isSchedulingEnabled } from "@/lib/scheduling";
 import { getTenantDb } from "@/lib/tenant-db";
 import { listVisibleProfessionals } from "@/lib/professionals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +31,7 @@ export default async function NewAppointmentPage({
   searchParams: Promise<{ data?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
+  if (!isSchedulingEnabled(tenant)) redirect("/dashboard");
   const tenantDb = getTenantDb(tenant);
   const { data } = await searchParams;
   const defaultDate = parseDayParam(data);

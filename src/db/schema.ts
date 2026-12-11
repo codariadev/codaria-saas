@@ -22,6 +22,7 @@ export const tenants = pgTable("tenants", {
   dbUrlEncrypted: text("db_url_encrypted"),
   financeEnabled: boolean("finance_enabled").default(true).notNull(),
   pdvEnabled: boolean("pdv_enabled").default(false).notNull(),
+  schedulingEnabled: boolean("scheduling_enabled").default(true).notNull(),
   commissionEnabled: boolean("commission_enabled").default(true).notNull(),
   commissionMode: text("commission_mode").notNull().default("single"),
   plan: text("plan").notNull().default("essencial"),
