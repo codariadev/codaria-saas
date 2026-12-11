@@ -96,6 +96,31 @@ describe("computeCommission", () => {
       commissionCents: 633,
     });
   });
+
+  it("dono não gera comissão para si mesmo no single", () => {
+    expect(computeCommission(5000, 10, 40, "single", true)).toEqual({
+      commissionPercent: 0,
+      commissionCents: 0,
+    });
+  });
+
+  it("dono não gera comissão para si mesmo no stacked", () => {
+    expect(computeCommission(5000, 10, 40, "stacked", true)).toEqual({
+      commissionPercent: 0,
+      commissionCents: 0,
+    });
+  });
+
+  it("profissional comum continua gerando comissão nos dois modos", () => {
+    expect(computeCommission(5000, 10, 40, "single", false)).toEqual({
+      commissionPercent: 40,
+      commissionCents: 2000,
+    });
+    expect(computeCommission(5000, 10, 40, "stacked", false)).toEqual({
+      commissionPercent: 46,
+      commissionCents: 2300,
+    });
+  });
 });
 
 describe("parseCommissionPercent", () => {

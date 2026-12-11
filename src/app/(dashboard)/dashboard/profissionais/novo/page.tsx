@@ -13,6 +13,9 @@ export default async function NewProfessionalPage() {
     name: t.tenant.name,
     branchLabel: t.tenant.branchLabel,
   }));
+  const canMarkOwner = userTenants.some(
+    (t) => t.tenant.id === tenant.id && t.role === "owner",
+  );
 
   return (
     <div className="space-y-6">
@@ -37,6 +40,7 @@ export default async function NewProfessionalPage() {
           <ProfessionalForm
             branches={branches}
             selectedTenantIds={[tenant.id]}
+            canMarkOwner={canMarkOwner}
             action={createProfessionalAction}
             submitLabel="Criar profissional"
           />

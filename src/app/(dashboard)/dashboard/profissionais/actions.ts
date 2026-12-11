@@ -35,6 +35,46 @@ async function readSelectedTenantIds(
   return selected.filter((id) => ownedTenantIds.includes(id));
 }
 
+async function resolveOwnerUserId(
+  tenantId: string,
+  formData: FormData,
+  existingUserId: string | null,
+): Promise<string | null> {
+  const user = await getCurrentUser();
+  if (!user) return existingUserId;
+  const userTenants = await getUserTenants(user.id);
+  const isOwner = userTenants.some(
+    (t) => t.tenant.id === tenantId && t.role === "owner",
+  );
+  if (!isOwner) return existingUserId;
+  return formData.get("isOwner") === "on" ? user.id : null;
+}
+
+async function hasOwnerProfessionalConflict(
+  tenantDb: ReturnType<typeof getTenantDb>,
+  userId: string,
+  selectedTenantIds: string[],
+  excludeProfessionalId?: string,
+): Promise<boolean> {
+  const rows = await tenantDb
+    .select()
+    .from(professionals)
+    .where(eq(professionals.userId, userId));
+  for (const row of rows) {
+    if (row.id === excludeProfessionalId) continue;
+    const links = await tenantDb
+      .select({ tenantId: professionalTenants.tenantId })
+      .from(professionalTenants)
+      .where(eq(professionalTenants.professionalId, row.id));
+    const visibleTenantIds =
+      links.length > 0 ? links.map((link) => link.tenantId) : [row.tenantId];
+    if (visibleTenantIds.some((id) => selectedTenantIds.includes(id))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function createProfessionalAction(
   _prevState: ProfessionalFormState,
   formData: FormData,
@@ -58,16 +98,36 @@ export async function createProfessionalAction(
   const tenantIds =
     selectedTenantIds.length > 0 ? selectedTenantIds : [tenant.id];
 
-  const [created] = await tenantDb
-    .insert(professionals)
-    .values({
-      tenantId: tenant.id,
-      name: fields.name,
-      phone: fields.phone,
-      active: fields.active,
-      commissionPercent,
-    })
-    .returning();
+  const userId = await resolveOwnerUserId(tenant.id, formData, null);
+  if (
+    userId &&
+    (await hasOwnerProfessionalConflict(tenantDb, userId, tenantIds))
+  ) {
+    return {
+      error:
+        "Você já está cadastrado como profissional em uma das filiais selecionadas. Edite o cadastro existente em vez de criar outro.",
+    };
+  }
+
+  let created;
+  try {
+    [created] = await tenantDb
+      .insert(professionals)
+      .values({
+        tenantId: tenant.id,
+        name: fields.name,
+        phone: fields.phone,
+        active: fields.active,
+        commissionPercent,
+        userId,
+      })
+      .returning();
+  } catch {
+    return {
+      error:
+        "Não consegui salvar. Você já pode estar cadastrado como profissional nesta filial.",
+    };
+  }
 
   await tenantDb.insert(professionalTenants).values(
     tenantIds.map((tenantId) => ({
@@ -109,16 +169,44 @@ export async function updateProfessionalAction(
     };
   }
 
-  await tenantDb
-    .update(professionals)
-    .set({
-      name: fields.name,
-      phone: fields.phone,
-      active: fields.active,
-      commissionPercent,
-      updatedAt: new Date(),
-    })
-    .where(eq(professionals.id, id));
+  const userId = await resolveOwnerUserId(
+    tenant.id,
+    formData,
+    existing.userId,
+  );
+  if (
+    userId &&
+    (await hasOwnerProfessionalConflict(
+      tenantDb,
+      userId,
+      selectedTenantIds,
+      id,
+    ))
+  ) {
+    return {
+      error:
+        "Você já está cadastrado como profissional em uma das filiais selecionadas. Edite o cadastro existente em vez de criar outro.",
+    };
+  }
+
+  try {
+    await tenantDb
+      .update(professionals)
+      .set({
+        name: fields.name,
+        phone: fields.phone,
+        active: fields.active,
+        commissionPercent,
+        userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(professionals.id, id));
+  } catch {
+    return {
+      error:
+        "Não consegui salvar. Você já pode estar cadastrado como profissional nesta filial.",
+    };
+  }
 
   await tenantDb
     .delete(professionalTenants)

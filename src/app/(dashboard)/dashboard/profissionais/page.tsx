@@ -72,8 +72,13 @@ export default async function ProfessionalsPage() {
                     className="border-b border-white/10 last:border-0"
                   >
                     <TableCell className="px-4 py-3">
-                      <p className="font-medium text-white">
+                      <p className="flex items-center gap-2 font-medium text-white">
                         {professional.name}
+                        {professional.userId && (
+                          <span className="rounded-full bg-brand/15 px-2 py-0.5 text-xs font-medium text-brand">
+                            Dono
+                          </span>
+                        )}
                       </p>
                       <p className="mt-0.5 text-xs text-gray-400 sm:hidden">
                         {professional.phone ?? "Sem telefone"}

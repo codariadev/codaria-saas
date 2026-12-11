@@ -12,6 +12,7 @@ export type ProfessionalInitial = {
   phone: string | null;
   active: boolean;
   commissionPercent: number | null;
+  userId: string | null;
 };
 
 export type ProfessionalBranch = {
@@ -28,12 +29,14 @@ export default function ProfessionalForm({
   initial,
   branches,
   selectedTenantIds,
+  canMarkOwner,
   action,
   submitLabel,
 }: {
   initial?: ProfessionalInitial | null;
   branches: ProfessionalBranch[];
   selectedTenantIds: string[];
+  canMarkOwner: boolean;
   action: (
     prevState: ProfessionalFormState,
     formData: FormData,
@@ -144,6 +147,23 @@ export default function ProfessionalForm({
         />
         Profissional ativo (aparece no agendamento)
       </label>
+
+      {canMarkOwner && (
+        <div className="space-y-1">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+            <input
+              type="checkbox"
+              name="isOwner"
+              defaultChecked={Boolean(initial?.userId)}
+              className="size-4 accent-brand"
+            />
+            Este profissional é o dono do estabelecimento
+          </label>
+          <p className="text-xs text-gray-400">
+            O dono aparece no agendamento e não gera comissão para si mesmo.
+          </p>
+        </div>
+      )}
 
       <Button
         type="submit"

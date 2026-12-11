@@ -39,11 +39,15 @@ export async function listVisibleProfessionals(
     return rows;
 }
 
-export async function countVisibleProfessionals(
-    tenant: TenantDbRef,
-): Promise<number> {
-    const rows = await listVisibleProfessionals(tenant);
-    return rows.length;
+export function countTeamMembers(
+    usersCount: number,
+    visibleProfessionals: { userId: string | null }[],
+): number {
+    return (
+        usersCount +
+        visibleProfessionals.filter((professional) => !professional.userId)
+            .length
+    );
 }
 
 export async function getVisibleProfessional(

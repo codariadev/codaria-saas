@@ -14,7 +14,10 @@ import {
   memberships,
   services,
 } from "@/db/schema";
-import { countVisibleProfessionals } from "@/lib/professionals";
+import {
+  countTeamMembers,
+  listVisibleProfessionals,
+} from "@/lib/professionals";
 import { getTenantDb } from "@/lib/tenant-db";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import { formatCents } from "@/lib/money";
@@ -58,8 +61,9 @@ export default async function DashboardPage() {
       .where(eq(services.tenantId, tenant.id));
     servicesCount = svc?.value ?? 0;
 
-    professionalsCount = await countVisibleProfessionals(tenant);
-    teamCount = usersCount + professionalsCount;
+    const visibleProfessionals = await listVisibleProfessionals(tenant);
+    professionalsCount = visibleProfessionals.length;
+    teamCount = countTeamMembers(usersCount, visibleProfessionals);
 
     const [cli] = await tenantDb
       .select({ value: count() })

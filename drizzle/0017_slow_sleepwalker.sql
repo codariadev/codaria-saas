@@ -1,0 +1,2 @@
+ALTER TABLE "professionals" ADD COLUMN "user_id" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "professionals_tenant_user_unique" ON "professionals" USING btree ("tenant_id","user_id") WHERE user_id IS NOT NULL;

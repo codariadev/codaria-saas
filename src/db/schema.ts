@@ -112,10 +112,16 @@ export const professionals = pgTable(
     phone: text("phone"),
     active: boolean("active").default(true).notNull(),
     commissionPercent: integer("commission_percent"),
+    userId: uuid("user_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
-  (t) => [index("professionals_tenant_id_idx").on(t.tenantId)],
+  (t) => [
+    index("professionals_tenant_id_idx").on(t.tenantId),
+    uniqueIndex("professionals_tenant_user_unique")
+      .on(t.tenantId, t.userId)
+      .where(sql`user_id IS NOT NULL`),
+  ],
 );
 
 export const clients = pgTable(

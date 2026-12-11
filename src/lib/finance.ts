@@ -32,7 +32,11 @@ export function computeCommission(
   servicePercent: number | null,
   professionalPercent: number | null,
   mode: CommissionMode,
+  isOwner = false,
 ): CommissionResult {
+  if (isOwner) {
+    return { commissionPercent: 0, commissionCents: 0 };
+  }
   if (mode === "stacked") {
     const basePercent = professionalPercent ?? 0;
     const baseCents = Math.round((amountCents * basePercent) / 100);
@@ -338,6 +342,7 @@ export async function recordAppointmentIncomeWithDb(
       serviceCommissionPercent: services.commissionPercent,
       professionalId: professionals.id,
       professionalCommissionPercent: professionals.commissionPercent,
+      professionalUserId: professionals.userId,
       clientName: clients.name,
     })
     .from(appointments)
@@ -358,6 +363,7 @@ export async function recordAppointmentIncomeWithDb(
         row.serviceCommissionPercent,
         row.professionalCommissionPercent,
         tenant.commissionMode === "stacked" ? "stacked" : "single",
+        row.professionalUserId !== null,
       )
     : { commissionPercent: 0, commissionCents: 0 };
 

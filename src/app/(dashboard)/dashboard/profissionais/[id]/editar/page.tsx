@@ -27,6 +27,9 @@ export default async function EditProfessionalPage({
     name: t.tenant.name,
     branchLabel: t.tenant.branchLabel,
   }));
+  const canMarkOwner = userTenants.some(
+    (t) => t.tenant.id === tenant.id && t.role === "owner",
+  );
 
   const linkedIds = await getProfessionalTenantIds(tenant, professional.id);
   const selectedTenantIds =
@@ -56,6 +59,7 @@ export default async function EditProfessionalPage({
             initial={professional}
             branches={branches}
             selectedTenantIds={selectedTenantIds}
+            canMarkOwner={canMarkOwner}
             action={updateProfessionalAction}
             submitLabel="Salvar alterações"
           />
