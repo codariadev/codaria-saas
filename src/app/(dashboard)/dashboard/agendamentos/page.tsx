@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatCents } from "@/lib/money";
-import { requireCurrentTenant } from "@/lib/auth";
+import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { isSchedulingEnabled } from "@/lib/scheduling";
 import { listAppointments, type AppointmentRow } from "@/lib/appointments";
 import type { AppointmentStatus } from "@/db/schema";
@@ -68,7 +68,13 @@ function capitalizeFirst(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
+function AppointmentTable({
+  rows,
+  receptionistMode,
+}: {
+  rows: AppointmentRow[];
+  receptionistMode: boolean;
+}) {
   return (
     <Table className="w-full text-sm">
       <TableHeader>
@@ -136,6 +142,7 @@ function AppointmentTable({ rows }: { rows: AppointmentRow[] }) {
                   id={appointment.id}
                   status={appointment.status}
                   salePending={appointment.salePending}
+                  receptionistMode={receptionistMode}
                 />
               </div>
             </TableCell>
@@ -152,7 +159,10 @@ export default async function AppointmentsPage({
   searchParams: Promise<{ data?: string; vista?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
-  if (!isSchedulingEnabled(tenant)) redirect("/dashboard");
+  const receptionistMode = await isReceptionistModeActive();
+  if (!isSchedulingEnabled(tenant)) {
+    redirect(receptionistMode ? "/dashboard/financeiro" : "/dashboard");
+  }
   const { data, vista } = await searchParams;
   const view = vista === "semana" ? "semana" : "dia";
   const day = parseDayParam(data);
@@ -269,7 +279,7 @@ export default async function AppointmentsPage({
                 </Link>
               </div>
             ) : (
-              <AppointmentTable rows={rows} />
+              <AppointmentTable rows={rows} receptionistMode={receptionistMode} />
             )}
           </CardContent>
         </Card>
@@ -294,7 +304,10 @@ export default async function AppointmentsPage({
                 </div>
                 <CardContent className="p-0">
                   {dayRows.length > 0 && (
-                    <AppointmentTable rows={dayRows} />
+                    <AppointmentTable
+                      rows={dayRows}
+                      receptionistMode={receptionistMode}
+                    />
                   )}
                 </CardContent>
               </Card>

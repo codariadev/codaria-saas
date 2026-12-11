@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { services } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { requireCurrentTenant } from "@/lib/auth";
+import { receptionistActionError, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
 import { parseCommissionPercent } from "@/lib/finance";
@@ -34,6 +34,8 @@ export async function createServiceAction(
   _prevState: ServiceFormState,
   formData: FormData,
 ): Promise<ServiceFormState> {
+  const blocked = await receptionistActionError("create-service");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
@@ -65,6 +67,8 @@ export async function updateServiceAction(
   _prevState: ServiceFormState,
   formData: FormData,
 ): Promise<ServiceFormState> {
+  const blocked = await receptionistActionError("update-service");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
@@ -103,6 +107,7 @@ export async function updateServiceAction(
 }
 
 export async function deleteServiceAction(formData: FormData) {
+  if (await receptionistActionError("delete-service")) return;
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");

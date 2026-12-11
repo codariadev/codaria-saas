@@ -172,8 +172,7 @@ export default function TransactionForm({
 
       {dailyCash && (
         <p className="text-xs text-gray-400">
-          No plano Essencial o Financeiro é o caixa do dia: o lançamento
-          entra com a data de hoje.
+          Neste caixa do dia, o lançamento entra com a data de hoje.
         </p>
       )}
 

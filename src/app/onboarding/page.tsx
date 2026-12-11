@@ -1,5 +1,11 @@
 import { redirect } from "next/navigation";
-import { getCurrentUser, getUserTenants } from "@/lib/auth";
+import {
+  getCurrentTenant,
+  getCurrentUser,
+  getUserTenants,
+  isReceptionistModeActive,
+} from "@/lib/auth";
+import { receptionistHomePath } from "@/lib/receptionist";
 import {
   Card,
   CardContent,
@@ -20,6 +26,13 @@ export default async function OnboardingPage() {
 
   if (user.mustChangePassword) {
     redirect("/change-password");
+  }
+
+  if (await isReceptionistModeActive()) {
+    const tenant = await getCurrentTenant();
+    redirect(
+      tenant ? receptionistHomePath(tenant) : "/dashboard/agendamentos",
+    );
   }
 
   const userTenants = await getUserTenants(user.id);

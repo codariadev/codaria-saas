@@ -6,14 +6,23 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   PENDING_EMAIL_COOKIE,
+  RECEPTIONIST_COOKIE,
   SESSION_COOKIE,
   decodePendingEmailToken,
+  decodeReceptionistToken,
   decodeSessionToken,
   encodePendingEmailToken,
+  encodeReceptionistToken,
   encodeSessionToken,
   pendingEmailCookieOptions,
+  receptionistCookieOptions,
   sessionCookieOptions,
 } from "@/lib/session";
+import {
+  RECEPTIONIST_BLOCKED_MESSAGE,
+  isReceptionistActionAllowed,
+  type ReceptionistAction,
+} from "@/lib/receptionist";
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -60,6 +69,10 @@ export async function createSession(
     encodeSessionToken(userId, tenantId),
     sessionCookieOptions,
   );
+  cookieStore.set(RECEPTIONIST_COOKIE, "", {
+    ...receptionistCookieOptions,
+    maxAge: 0,
+  });
 }
 
 export async function getSessionPayload() {
@@ -139,7 +152,7 @@ export async function requireCurrentTenant() {
 /**
  * O papel do usuário no estabelecimento atual ("owner" ou "member").
  */
-export async function getCurrentTenantRole(): Promise<string | null> {
+export async function getActualCurrentTenantRole(): Promise<string | null> {
   const user = await getCurrentUser();
   const tenant = await getCurrentTenant();
   if (!user || !tenant) return null;
@@ -154,6 +167,60 @@ export async function getCurrentTenantRole(): Promise<string | null> {
       ),
     );
   return row?.role ?? null;
+}
+
+export async function isReceptionistModeActive(): Promise<boolean> {
+  const user = await getCurrentUser();
+  const tenant = await getCurrentTenant();
+  if (!user || !tenant || user.isAdmin || user.mustChangePassword) {
+    return false;
+  }
+
+  const cookieStore = await cookies();
+  const payload = decodeReceptionistToken(
+    cookieStore.get(RECEPTIONIST_COOKIE)?.value,
+  );
+  if (!payload) return false;
+  if (payload.userId !== user.id || payload.tenantId !== tenant.id) {
+    return false;
+  }
+
+  return (await getActualCurrentTenantRole()) === "owner";
+}
+
+export async function receptionistActionError(
+  action: ReceptionistAction,
+): Promise<string | null> {
+  if (isReceptionistActionAllowed(action)) return null;
+  return (await isReceptionistModeActive())
+    ? RECEPTIONIST_BLOCKED_MESSAGE
+    : null;
+}
+
+export async function startReceptionistMode(
+  userId: string,
+  tenantId: string,
+) {
+  const cookieStore = await cookies();
+  cookieStore.set(
+    RECEPTIONIST_COOKIE,
+    encodeReceptionistToken(userId, tenantId),
+    receptionistCookieOptions,
+  );
+}
+
+export async function clearReceptionistMode() {
+  const cookieStore = await cookies();
+  cookieStore.set(RECEPTIONIST_COOKIE, "", {
+    ...receptionistCookieOptions,
+    maxAge: 0,
+  });
+}
+
+export async function getCurrentTenantRole(): Promise<string | null> {
+  const role = await getActualCurrentTenantRole();
+  if (role !== "owner") return role;
+  return (await isReceptionistModeActive()) ? "member" : role;
 }
 
 
@@ -172,6 +239,10 @@ export async function switchTenant(tenantId: string): Promise<boolean> {
 export async function destroySession() {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, "", { ...sessionCookieOptions, maxAge: 0 });
+  cookieStore.set(RECEPTIONIST_COOKIE, "", {
+    ...receptionistCookieOptions,
+    maxAge: 0,
+  });
 }
 
 export async function setPendingEmail(email: string) {

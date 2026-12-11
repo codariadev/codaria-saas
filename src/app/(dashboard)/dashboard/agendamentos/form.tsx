@@ -17,6 +17,15 @@ export type AppointmentProfessional = {
   name: string;
 };
 
+export type AppointmentInitialValues = {
+  clientId: string;
+  professionalId: string;
+  serviceId: string;
+  date: string;
+  time: string;
+  notes: string | null;
+};
+
 export type AppointmentService = {
   id: string;
   name: string;
@@ -77,6 +86,7 @@ export default function AppointmentForm({
   professionals,
   services,
   defaultDate,
+  initialValues,
   action,
   submitLabel,
 }: {
@@ -84,6 +94,7 @@ export default function AppointmentForm({
   professionals: AppointmentProfessional[];
   services: AppointmentService[];
   defaultDate: string;
+  initialValues?: AppointmentInitialValues;
   action: (
     prevState: AppointmentFormState,
     formData: FormData,
@@ -91,9 +102,11 @@ export default function AppointmentForm({
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
-  const [serviceId, setServiceId] = useState("");
-  const [dateText, setDateText] = useState(isoToBr(defaultDate));
-  const [time, setTime] = useState("");
+  const [serviceId, setServiceId] = useState(initialValues?.serviceId ?? "");
+  const [dateText, setDateText] = useState(
+    isoToBr(initialValues?.date ?? defaultDate),
+  );
+  const [time, setTime] = useState(initialValues?.time ?? "");
 
   const selectedService = services.find((s) => s.id === serviceId);
   const endTime = selectedService
@@ -112,7 +125,13 @@ export default function AppointmentForm({
         <Label htmlFor="clientId" className={labelClass}>
           Cliente
         </Label>
-        <select id="clientId" name="clientId" required className={selectClass}>
+        <select
+          id="clientId"
+          name="clientId"
+          required
+          defaultValue={initialValues?.clientId ?? ""}
+          className={selectClass}
+        >
           <option value="" className="bg-surface text-white">
             Selecione o cliente
           </option>
@@ -136,6 +155,7 @@ export default function AppointmentForm({
           id="professionalId"
           name="professionalId"
           required
+          defaultValue={initialValues?.professionalId ?? ""}
           className={selectClass}
         >
           <option value="" className="bg-surface text-white">
@@ -240,6 +260,7 @@ export default function AppointmentForm({
           id="notes"
           name="notes"
           rows={3}
+          defaultValue={initialValues?.notes ?? ""}
           placeholder="Algum detalhe do atendimento"
           className="flex min-h-9 w-full rounded-md border border-white/20 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-gray-500 focus-visible:ring-2 focus-visible:ring-brand"
         />

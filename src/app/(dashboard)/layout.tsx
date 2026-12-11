@@ -6,11 +6,17 @@ import {
   getCurrentTenant,
   getCurrentUser,
   getUserTenants,
+  isReceptionistModeActive,
 } from "@/lib/auth";
+import {
+  isReceptionistRouteAllowed,
+  receptionistHomePath,
+} from "@/lib/receptionist";
 import { isBillingBlocked } from "@/lib/billing";
 import { Button } from "@/components/ui/button";
 import DashboardShell from "@/components/dashboard-shell";
 import BillingAlert from "./billing-alert";
+import ReceptionistModeButton from "./receptionist-mode";
 
 export default async function DashboardLayout({
   children,
@@ -38,14 +44,32 @@ export default async function DashboardLayout({
   }
 
   const tenant = await getCurrentTenant();
+  const receptionistMode = tenant
+    ? await isReceptionistModeActive()
+    : false;
+  const currentRole =
+    userTenants.find((t) => t.tenant.id === tenant?.id)?.role ?? null;
+  const canUseReceptionistMode =
+    currentRole === "owner" &&
+    Boolean(tenant?.schedulingEnabled || tenant?.financeEnabled);
 
   const pathname = (await headers()).get("x-pathname") ?? "";
+  const billingBlocked = tenant ? await isBillingBlocked(tenant) : false;
   if (
+    receptionistMode &&
+    tenant &&
+    pathname !== "" &&
+    !isReceptionistRouteAllowed(pathname)
+  ) {
+    redirect(receptionistHomePath(tenant));
+  }
+  if (
+    !receptionistMode &&
     tenant &&
     pathname !== "" &&
     pathname !== "/dashboard/cobranca" &&
     !pathname.startsWith("/dashboard/cobranca/") &&
-    (await isBillingBlocked(tenant))
+    billingBlocked
   ) {
     redirect("/dashboard/cobranca");
   }
@@ -84,10 +108,28 @@ export default async function DashboardLayout({
       pdvEnabled={tenant?.pdvEnabled ?? false}
       schedulingEnabled={tenant?.schedulingEnabled ?? false}
       plan={tenant?.plan ?? "essencial"}
+      receptionistMode={receptionistMode}
+      receptionistModeButton={
+        canUseReceptionistMode ? (
+          <ReceptionistModeButton active={receptionistMode} />
+        ) : null
+      }
       logoutButton={logoutButton}
     >
-      {tenant ? <BillingAlert tenant={tenant} /> : null}
-      {children}
+      {tenant && !receptionistMode ? <BillingAlert tenant={tenant} /> : null}
+      {receptionistMode && billingBlocked ? (
+        <div className="rounded-2xl border border-red-400/30 bg-red-400/10 px-5 py-8 text-center">
+          <p className="font-semibold text-red-200">
+            Sistema bloqueado por mensalidade atrasada
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-red-100/80">
+            Chame o dono do estabelecimento. Ele precisa sair do modo
+            recepcionista com a senha dele e regularizar a cobrança.
+          </p>
+        </div>
+      ) : (
+        children
+      )}
     </DashboardShell>
   );
 }

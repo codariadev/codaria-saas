@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { products } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { requireCurrentTenant } from "@/lib/auth";
+import { receptionistActionError, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
 import { parseQuantity } from "@/lib/stock";
@@ -42,6 +42,8 @@ export async function createProductAction(
   _prevState: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
+  const blocked = await receptionistActionError("create-product");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   if (!tenant.pdvEnabled) {
     return {
@@ -70,6 +72,8 @@ export async function updateProductAction(
   _prevState: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
+  const blocked = await receptionistActionError("update-product");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   if (!tenant.pdvEnabled) {
     return {
@@ -105,6 +109,7 @@ export async function updateProductAction(
 }
 
 export async function deleteProductAction(formData: FormData) {
+  if (await receptionistActionError("delete-product")) return;
   const tenant = await requireCurrentTenant();
   if (!tenant.pdvEnabled) return;
   const tenantDb = getTenantDb(tenant);

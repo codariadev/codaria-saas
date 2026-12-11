@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clients, products, transactions } from "@/db/schema";
 import type { db } from "@/db";
-import { requireCurrentTenant } from "@/lib/auth";
+import { receptionistActionError, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { getSaleAppointment } from "@/lib/appointments";
 import {
@@ -117,6 +117,8 @@ export async function finalizeSaleAction(
   _prevState: SaleFormState,
   formData: FormData,
 ): Promise<SaleFormState> {
+  const blocked = await receptionistActionError("finalize-sale");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   if (!tenant.financeEnabled) {
     return {
@@ -232,6 +234,9 @@ export async function finalizeSaleAction(
 }
 
 export async function completeWithoutSaleAction(formData: FormData) {
+  if (await receptionistActionError("complete-without-sale")) {
+    redirect("/dashboard/agendamentos");
+  }
   const tenant = await requireCurrentTenant();
   if (!tenant.pdvEnabled) redirect("/dashboard/agendamentos");
   const appointmentId = String(formData.get("appointmentId") ?? "");

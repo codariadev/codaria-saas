@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireCurrentTenant } from "@/lib/auth";
+import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { listVisibleProfessionals } from "@/lib/professionals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import TransactionForm from "../form";
 import { createTransactionAction } from "../actions";
-import { financeScope } from "@/lib/plans";
+import { effectiveFinanceScope } from "@/lib/receptionist";
 
 export default async function NewTransactionPage() {
   const tenant = await requireCurrentTenant();
+  const receptionistMode = await isReceptionistModeActive();
   if (!tenant.financeEnabled) redirect("/dashboard/financeiro");
 
   const professionals = await listVisibleProfessionals(tenant);
@@ -42,7 +43,9 @@ export default async function NewTransactionPage() {
               name: professional.name,
             }))}
             defaultDate={isoDate}
-            dailyCash={financeScope(tenant.plan) === "daily"}
+            dailyCash={
+              effectiveFinanceScope(tenant.plan, receptionistMode) === "daily"
+            }
             action={createTransactionAction}
             submitLabel="Criar lançamento"
           />

@@ -5,6 +5,7 @@ import {
   createSession,
   getCurrentUser,
   getUserTenants,
+  receptionistActionError,
 } from "@/lib/auth";
 import { canCreateBranchForExistingPlans } from "@/lib/plans";
 import { createTenantWithOwner } from "@/lib/tenants";
@@ -16,6 +17,8 @@ export async function createTenantAction(
   _prevState: CreateTenantState,
   formData: FormData,
 ): Promise<CreateTenantState> {
+  const blocked = await receptionistActionError("create-branch");
+  if (blocked) return { error: blocked };
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 

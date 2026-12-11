@@ -13,14 +13,16 @@ export default function AppointmentActions({
   id,
   status,
   salePending,
+  receptionistMode = false,
 }: {
   id: string;
   status: AppointmentStatus;
   salePending?: boolean;
+  receptionistMode?: boolean;
 }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
-  if (status === "completed" && salePending) {
+  if (status === "completed" && salePending && !receptionistMode) {
     return (
       <Link
         href={`/dashboard/pdv?appointmentId=${id}`}
@@ -35,6 +37,13 @@ export default function AppointmentActions({
 
   return (
     <>
+      <Link
+        href={`/dashboard/agendamentos/${id}/editar`}
+        className="inline-flex h-7 items-center rounded-lg px-2.5 text-[0.8rem] font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+      >
+        Editar
+      </Link>
+      {!receptionistMode && (
       <form action={completeAppointmentAction}>
         <input type="hidden" name="id" value={id} />
         <Button
@@ -46,6 +55,7 @@ export default function AppointmentActions({
           Concluir
         </Button>
       </form>
+      )}
       <form
         action={async (formData: FormData) => {
           if (!confirmingCancel) {

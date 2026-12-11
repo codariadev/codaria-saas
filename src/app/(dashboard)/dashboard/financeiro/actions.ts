@@ -5,12 +5,18 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { tenants, transactions } from "@/db/schema";
-import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
+import {
+  getCurrentTenantRole,
+  isReceptionistModeActive,
+  receptionistActionError,
+  requireCurrentTenant,
+} from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
 import { getVisibleProfessional } from "@/lib/professionals";
 import { startOfDayBrt, todayRangeBrt } from "@/lib/timezone";
-import { financeScope } from "@/lib/plans";
+import { effectiveFinanceScope } from "@/lib/receptionist";
+import { isBillingBlocked } from "@/lib/billing";
 
 export type TransactionFormState = { error?: string } | null;
 export type CommissionFormState = { error?: string } | null;
@@ -33,6 +39,13 @@ export async function createTransactionAction(
   formData: FormData,
 ): Promise<TransactionFormState> {
   const tenant = await requireCurrentTenant();
+  const receptionistMode = await isReceptionistModeActive();
+  if (receptionistMode && (await isBillingBlocked(tenant))) {
+    return {
+      error:
+        "Sistema bloqueado por mensalidade atrasada. Chame o dono do estabelecimento.",
+    };
+  }
   if (!tenant.financeEnabled) {
     return {
       error: "O módulo Financeiro não está ativo para este estabelecimento.",
@@ -45,7 +58,7 @@ export async function createTransactionAction(
   const description = String(formData.get("description") ?? "").trim();
   const category = String(formData.get("category") ?? "").trim() || null;
   const date =
-    financeScope(tenant.plan) === "daily"
+    effectiveFinanceScope(tenant.plan, receptionistMode) === "daily"
       ? todayRangeBrt().from
       : parseBrDate(String(formData.get("date") ?? ""));
   const professionalId = String(formData.get("professionalId") ?? "") || null;
@@ -85,6 +98,7 @@ export async function createTransactionAction(
 export async function deleteTransactionAction(
   formData: FormData,
 ): Promise<void> {
+  if (await receptionistActionError("delete-transaction")) return;
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
@@ -115,6 +129,10 @@ export async function updateCommissionSettingsAction(
   _prevState: CommissionFormState,
   formData: FormData,
 ): Promise<CommissionFormState> {
+  const blocked = await receptionistActionError(
+    "update-commission-settings",
+  );
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const role = await getCurrentTenantRole();
   if (role !== "owner") {

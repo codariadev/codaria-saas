@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clients } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { requireCurrentTenant } from "@/lib/auth";
+import { receptionistActionError, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 
 export type ClientFormState = { error?: string } | null;
@@ -30,6 +30,8 @@ export async function createClientAction(
   _prevState: ClientFormState,
   formData: FormData,
 ): Promise<ClientFormState> {
+  const blocked = await receptionistActionError("create-client");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
@@ -52,6 +54,8 @@ export async function updateClientAction(
   _prevState: ClientFormState,
   formData: FormData,
 ): Promise<ClientFormState> {
+  const blocked = await receptionistActionError("update-client");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
@@ -81,6 +85,7 @@ export async function updateClientAction(
 }
 
 export async function deleteClientAction(formData: FormData) {
+  if (await receptionistActionError("delete-client")) return;
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");

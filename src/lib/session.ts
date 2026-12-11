@@ -2,9 +2,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "session";
 export const PENDING_EMAIL_COOKIE = "pending_email";
+export const RECEPTIONIST_COOKIE = "receptionist_mode";
 
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 export const PENDING_MAX_AGE_SECONDS = 60 * 10;
+export const RECEPTIONIST_MAX_AGE_SECONDS = 60 * 60 * 12;
 
 function getSecret() {
   const secret = process.env.SESSION_SECRET;
@@ -106,6 +108,54 @@ export function decodePendingEmailToken(
   return verify(token);
 }
 
+export type ReceptionistPayload = {
+  userId: string;
+  tenantId: string;
+  exp: number;
+};
+
+export function encodeReceptionistToken(
+  userId: string,
+  tenantId: string,
+  maxAgeSeconds = RECEPTIONIST_MAX_AGE_SECONDS,
+) {
+  const exp = Math.floor(Date.now() / 1000) + maxAgeSeconds;
+  return sign(`receptionist.${userId}.${tenantId}.${exp}`);
+}
+
+export function decodeReceptionistToken(
+  token: string | undefined,
+): ReceptionistPayload | null {
+  if (!token) return null;
+
+  const value = verify(token);
+  if (!value) return null;
+
+  const parts = value.split(".");
+  if (parts.length !== 4 || parts[0] !== "receptionist") return null;
+
+  const exp = Number(parts[3]);
+  if (!Number.isFinite(exp)) return null;
+  if (exp < Math.floor(Date.now() / 1000)) return null;
+
+  const userId = parts[1];
+  const tenantId = parts[2];
+  if (!userId || !tenantId) return null;
+
+  return { userId, tenantId, exp };
+}
+
+export function isReceptionistTokenFor(
+  token: string | undefined,
+  userId: string,
+  tenantId: string | null,
+): boolean {
+  const payload = decodeReceptionistToken(token);
+  if (!payload) return false;
+  if (payload.userId !== userId) return false;
+  return tenantId === null || payload.tenantId === tenantId;
+}
+
 export const sessionCookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
@@ -120,4 +170,12 @@ export const pendingEmailCookieOptions = {
   sameSite: "lax" as const,
   path: "/",
   maxAge: PENDING_MAX_AGE_SECONDS,
+};
+
+export const receptionistCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: RECEPTIONIST_MAX_AGE_SECONDS,
 };

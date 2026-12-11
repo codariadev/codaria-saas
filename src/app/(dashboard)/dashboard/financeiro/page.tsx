@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireCurrentTenant } from "@/lib/auth";
+import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { formatCents } from "@/lib/money";
 import { getMonthlySummary, listTransactions } from "@/lib/finance";
 import {
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/table";
 import TransactionActions from "./transaction-actions";
 import DailyCash from "./daily-cash";
-import { financeScope } from "@/lib/plans";
+import { effectiveFinanceScope } from "@/lib/receptionist";
 
 function parseMonthParam(raw: string | undefined): {
   year: number;
@@ -71,6 +71,7 @@ export default async function FinancePage({
   searchParams: Promise<{ mes?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
+  const receptionistMode = await isReceptionistModeActive();
   const { mes } = await searchParams;
   const { year, month } = parseMonthParam(mes);
 
@@ -100,8 +101,10 @@ export default async function FinancePage({
     );
   }
 
-  if (financeScope(tenant.plan) === "daily") {
-    return <DailyCash tenant={tenant} />;
+  if (effectiveFinanceScope(tenant.plan, receptionistMode) === "daily") {
+    return (
+      <DailyCash tenant={tenant} canDeleteTransactions={!receptionistMode} />
+    );
   }
 
   const { from, to } = monthRangeBrt(year, month);

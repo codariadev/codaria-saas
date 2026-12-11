@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { tenants } from "@/db/schema";
-import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
+import {
+  getCurrentTenantRole,
+  receptionistActionError,
+  requireCurrentTenant,
+} from "@/lib/auth";
 
 export type EstablishmentFormState = { error?: string } | null;
 
@@ -12,6 +16,8 @@ export async function updateEstablishmentAction(
   _prevState: EstablishmentFormState,
   formData: FormData,
 ): Promise<EstablishmentFormState> {
+  const blocked = await receptionistActionError("update-establishment");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const role = await getCurrentTenantRole();
   if (role !== "owner") {

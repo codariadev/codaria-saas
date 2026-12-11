@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { clients, services } from "@/db/schema";
-import { requireCurrentTenant } from "@/lib/auth";
+import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { isSchedulingEnabled } from "@/lib/scheduling";
 import { getTenantDb } from "@/lib/tenant-db";
 import { listVisibleProfessionals } from "@/lib/professionals";
@@ -31,7 +31,10 @@ export default async function NewAppointmentPage({
   searchParams: Promise<{ data?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
-  if (!isSchedulingEnabled(tenant)) redirect("/dashboard");
+  const receptionistMode = await isReceptionistModeActive();
+  if (!isSchedulingEnabled(tenant)) {
+    redirect(receptionistMode ? "/dashboard/financeiro" : "/dashboard");
+  }
   const tenantDb = getTenantDb(tenant);
   const { data } = await searchParams;
   const defaultDate = parseDayParam(data);
@@ -98,12 +101,22 @@ export default async function NewAppointmentPage({
           <ul className="mt-1 list-disc pl-5">
             {missing.map((item) => (
               <li key={item.label}>
-                <Link href={item.href} className="underline">
-                  {item.label}
-                </Link>
+                {receptionistMode ? (
+                  item.label
+                ) : (
+                  <Link href={item.href} className="underline">
+                    {item.label}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
+          {receptionistMode && (
+            <p className="mt-2">
+              Peça ao dono para sair do modo recepcionista e fazer esse
+              cadastro.
+            </p>
+          )}
         </div>
       )}
 

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SESSION_COOKIE, decodeSessionToken } from "@/lib/session";
+import {
+  RECEPTIONIST_COOKIE,
+  SESSION_COOKIE,
+  decodeSessionToken,
+  isReceptionistTokenFor,
+} from "@/lib/session";
+import { isReceptionistRouteAllowed } from "@/lib/receptionist";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -12,6 +18,27 @@ export function proxy(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  if (
+    isLoggedIn &&
+    session &&
+    request.method === "POST" &&
+    pathname.startsWith("/dashboard") &&
+    !isReceptionistRouteAllowed(pathname) &&
+    isReceptionistTokenFor(
+      request.cookies.get(RECEPTIONIST_COOKIE)?.value,
+      session.userId,
+      session.tenantId,
+    )
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Esta ação não está disponível no modo recepcionista. Peça ao dono para sair do modo com a senha dele.",
+      },
+      { status: 403 },
+    );
   }
 
   if (isLoggedIn && (pathname === "/login" || pathname === "/login/")) {

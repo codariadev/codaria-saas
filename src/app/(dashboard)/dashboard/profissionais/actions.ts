@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import {
   getCurrentUser,
   getUserTenants,
+  receptionistActionError,
   requireCurrentTenant,
 } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
@@ -127,6 +128,8 @@ export async function createProfessionalAction(
   _prevState: ProfessionalFormState,
   formData: FormData,
 ): Promise<ProfessionalFormState> {
+  const blocked = await receptionistActionError("create-professional");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const fields = readFields(formData);
@@ -200,6 +203,8 @@ export async function updateProfessionalAction(
   _prevState: ProfessionalFormState,
   formData: FormData,
 ): Promise<ProfessionalFormState> {
+  const blocked = await receptionistActionError("update-professional");
+  if (blocked) return { error: blocked };
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");
@@ -289,6 +294,7 @@ export async function updateProfessionalAction(
 }
 
 export async function deleteProfessionalAction(formData: FormData) {
+  if (await receptionistActionError("delete-professional")) return;
   const tenant = await requireCurrentTenant();
   const tenantDb = getTenantDb(tenant);
   const id = String(formData.get("id") ?? "");

@@ -83,6 +83,7 @@ function SidebarContent({
   schedulingEnabled,
   plan,
   isOwner,
+  receptionistMode,
   onNavigate,
 }: {
   tenantName: string | null;
@@ -93,6 +94,7 @@ function SidebarContent({
   schedulingEnabled: boolean;
   plan: string;
   isOwner: boolean;
+  receptionistMode: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -106,6 +108,16 @@ function SidebarContent({
         </p>
       </div>
 
+      {receptionistMode ? (
+        <div className="border-b border-white/10 px-5 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+            Modo recepcionista ativo
+          </p>
+          <p className="mt-1 text-xs text-gray-400">
+            Acesso limitado à agenda e ao caixa do dia.
+          </p>
+        </div>
+      ) : (
       <div className="border-b border-white/10 px-3 py-3">
         <label
           htmlFor="tenant-switcher"
@@ -136,9 +148,17 @@ function SidebarContent({
           </Link>
         )}
       </div>
+      )}
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
+          if (
+            receptionistMode &&
+            item.href !== "/dashboard/agendamentos" &&
+            item.href !== "/dashboard/financeiro"
+          ) {
+            return null;
+          }
           if (item.requiresFinance && !financeEnabled) return null;
           if (item.requiresPdv && !pdvEnabled) return null;
           if (item.requiresScheduling && !schedulingEnabled) return null;
@@ -201,6 +221,8 @@ export default function DashboardShell({
   pdvEnabled,
   schedulingEnabled,
   plan,
+  receptionistMode,
+  receptionistModeButton,
   logoutButton,
   children,
 }: {
@@ -213,11 +235,15 @@ export default function DashboardShell({
   pdvEnabled: boolean;
   schedulingEnabled: boolean;
   plan: string;
+  receptionistMode: boolean;
+  receptionistModeButton: React.ReactNode;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const initials = (userName ?? userEmail).slice(0, 2).toUpperCase();
+  const initials = receptionistMode
+    ? "R"
+    : (userName ?? userEmail).slice(0, 2).toUpperCase();
   const isOwner =
     tenants.find((tenant) => tenant.id === currentTenantId)?.role ===
     "owner";
@@ -234,6 +260,7 @@ export default function DashboardShell({
           schedulingEnabled={schedulingEnabled}
           plan={plan}
           isOwner={isOwner}
+          receptionistMode={receptionistMode}
         />
       </aside>
 
@@ -262,6 +289,7 @@ export default function DashboardShell({
               schedulingEnabled={schedulingEnabled}
               plan={plan}
               isOwner={isOwner}
+              receptionistMode={receptionistMode}
               onNavigate={() => setMenuOpen(false)}
             />
           </aside>
@@ -284,13 +312,16 @@ export default function DashboardShell({
               {tenantName ?? "Codaria SaaS"}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {userName ?? userEmail}
+              {receptionistMode
+                ? "Modo recepcionista ativo"
+                : (userName ?? userEmail)}
             </p>
           </div>
 
           <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-brand-foreground sm:flex">
             {initials}
           </span>
+          {receptionistModeButton}
           {logoutButton}
         </header>
 

@@ -18,7 +18,13 @@ import {
 } from "@/components/ui/table";
 import TransactionActions from "./transaction-actions";
 
-export default async function DailyCash({ tenant }: { tenant: TenantRow }) {
+export default async function DailyCash({
+  tenant,
+  canDeleteTransactions = true,
+}: {
+  tenant: TenantRow;
+  canDeleteTransactions?: boolean;
+}) {
   const { from, to } = todayRangeBrt();
   const rows = await listTransactions(tenant, from, to);
 
@@ -195,7 +201,7 @@ export default async function DailyCash({ tenant }: { tenant: TenantRow }) {
                     </TableCell>
                     <TableCell className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        {!row.appointmentId && (
+                        {canDeleteTransactions && !row.appointmentId && (
                           <TransactionActions id={row.id} />
                         )}
                       </div>
