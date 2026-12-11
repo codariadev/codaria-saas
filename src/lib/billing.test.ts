@@ -6,6 +6,7 @@ import {
   currentMonthlyCycle,
   daysUntilDue,
   dueDateForCycle,
+  ensureMonthlyCharge,
   firstMonthlyDueDate,
   getBillingStatus,
   isBlockedByOverdueDays,
@@ -34,6 +35,10 @@ const { mockGetPreapproval, dbMocks } = vi.hoisted(() => {
   const selectFrom = vi.fn(() => ({ where: selectWhere }));
   const updateWhere = vi.fn();
   const updateSet = vi.fn(() => ({ where: updateWhere }));
+  const insertOnConflict = vi.fn();
+  const insertValues = vi.fn(() => ({
+    onConflictDoNothing: insertOnConflict,
+  }));
   return {
     mockGetPreapproval,
     dbMocks: {
@@ -43,6 +48,8 @@ const { mockGetPreapproval, dbMocks } = vi.hoisted(() => {
       selectFrom,
       updateWhere,
       updateSet,
+      insertOnConflict,
+      insertValues,
     },
   };
 });
@@ -51,6 +58,7 @@ vi.mock("@/db", () => ({
   db: {
     select: () => ({ from: dbMocks.selectFrom }),
     update: () => ({ set: dbMocks.updateSet }),
+    insert: () => ({ values: dbMocks.insertValues }),
   },
 }));
 
@@ -707,5 +715,132 @@ describe("getBillingStatus", () => {
     );
     expect(status.overdueDays).toBe(16);
     expect(status.blocked).toBe(true);
+  });
+});
+
+describe("ensureMonthlyCharge", () => {
+  function tenantFixture(
+    overrides: Partial<Parameters<typeof ensureMonthlyCharge>[0]> = {},
+  ): Parameters<typeof ensureMonthlyCharge>[0] {
+    return {
+      id: "tenant-123",
+      name: "Salão Teste",
+      branchLabel: "Matriz",
+      slug: "salao-teste-matriz",
+      phone: null,
+      address: null,
+      dbMode: "dedicated",
+      dbUrlEncrypted: null,
+      financeEnabled: true,
+      pdvEnabled: false,
+      schedulingEnabled: true,
+      commissionEnabled: true,
+      commissionMode: "single",
+      plan: "essencial",
+      whatsappEnabled: false,
+      billingMethod: "recorrente",
+      mercadoPagoPreapprovalId: "1ed59ce00a00480b89fa1adf608c7806",
+      createdAt: brt(2026, 11, 10),
+      updatedAt: brt(2026, 11, 10),
+      ...overrides,
+    };
+  }
+
+  function monthlyRowFixture(
+    overrides: Partial<
+      Awaited<ReturnType<typeof listBillingPayments>>[number]
+    > = {},
+  ): Awaited<ReturnType<typeof listBillingPayments>>[number] {
+    return {
+      id: "cobrança-123",
+      tenantId: "tenant-123",
+      kind: "monthly",
+      amountCents: 20000,
+      method: "manual",
+      status: "pending",
+      mercadoPagoId: null,
+      dueDate: startOfDayBrt(2026, 12, 10),
+      paidAt: null,
+      description: "Mensalidade — Essencial — dezembro de 2026",
+      createdAt: brt(2026, 12, 11),
+      updatedAt: brt(2026, 12, 11),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dbMocks.selectLimit.mockResolvedValue([]);
+    dbMocks.insertOnConflict.mockResolvedValue(undefined);
+  });
+
+  it("cria pendência manual no recorrente quando o ciclo já venceu", async () => {
+    const created = monthlyRowFixture();
+    dbMocks.selectLimit
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([created]);
+    const charge = await ensureMonthlyCharge(
+      tenantFixture(),
+      brt(2026, 12, 11),
+    );
+    expect(charge).toEqual(created);
+    expect(dbMocks.insertValues).toHaveBeenCalledTimes(1);
+    expect(dbMocks.insertValues).toHaveBeenCalledWith({
+      tenantId: "tenant-123",
+      kind: "monthly",
+      amountCents: 20000,
+      method: "manual",
+      status: "pending",
+      dueDate: startOfDayBrt(2026, 12, 10),
+      description: "Mensalidade — Essencial — dezembro de 2026",
+    });
+  });
+
+  it("não cria pendência no recorrente antes de vencer", async () => {
+    await expect(
+      ensureMonthlyCharge(tenantFixture(), brt(2026, 12, 7)),
+    ).resolves.toBeNull();
+    await expect(
+      ensureMonthlyCharge(tenantFixture(), brt(2026, 12, 10)),
+    ).resolves.toBeNull();
+    expect(dbMocks.insertValues).not.toHaveBeenCalled();
+  });
+
+  it("retorna a cobrança paga do ciclo no recorrente sem duplicar", async () => {
+    const paid = monthlyRowFixture({
+      method: "recorrente",
+      status: "paid",
+      paidAt: brt(2026, 12, 10),
+    });
+    dbMocks.selectLimit.mockResolvedValue([paid]);
+    const charge = await ensureMonthlyCharge(
+      tenantFixture(),
+      brt(2026, 12, 11),
+    );
+    expect(charge).toEqual(paid);
+    expect(dbMocks.insertValues).not.toHaveBeenCalled();
+  });
+
+  it("manual continua gerando dentro da janela de 5 dias", async () => {
+    const created = monthlyRowFixture();
+    dbMocks.selectLimit
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([created]);
+    const charge = await ensureMonthlyCharge(
+      tenantFixture({ billingMethod: "manual" }),
+      brt(2026, 12, 7),
+    );
+    expect(charge).toEqual(created);
+    expect(dbMocks.insertValues).toHaveBeenCalledTimes(1);
+  });
+
+  it("manual continua sem gerar fora da janela de 5 dias", async () => {
+    await expect(
+      ensureMonthlyCharge(
+        tenantFixture({ billingMethod: "manual" }),
+        brt(2026, 12, 4),
+      ),
+    ).resolves.toBeNull();
+    expect(dbMocks.insertValues).not.toHaveBeenCalled();
   });
 });

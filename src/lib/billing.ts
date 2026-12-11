@@ -360,11 +360,14 @@ export async function ensureMonthlyCharge(
   tenant: typeof tenants.$inferSelect,
   now: Date,
 ): Promise<BillingPaymentRow | null> {
-  if (tenant.billingMethod !== "manual") {
-    return null;
-  }
   const cycle = currentMonthlyCycle(tenant.createdAt, now);
-  if (!shouldCreateMonthlyCharge(cycle.dueDate, now)) {
+  const canCreate =
+    tenant.billingMethod === "manual"
+      ? shouldCreateMonthlyCharge(cycle.dueDate, now)
+      : tenant.billingMethod === "recorrente" &&
+        cycle.exists &&
+        daysUntilDue(cycle.dueDate, now) < 0;
+  if (!canCreate) {
     return null;
   }
   const existing = await getMonthlyChargeForCycle(
