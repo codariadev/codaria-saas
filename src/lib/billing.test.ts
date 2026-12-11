@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  amountDueCents,
+  amountDueForRow,
   confirmPreapprovalAuthorization,
   currentMonthlyCycle,
+  daysUntilDue,
   dueDateForCycle,
   firstMonthlyDueDate,
+  isBlockedByOverdueDays,
+  isDueSoon,
+  lateFineCents,
+  lateInterestCents,
   mapOrderToPayment,
   monthLabelPtBr,
   monthlyTotalCents,
   nextChargeDate,
   overdueDays,
   planLabel,
+  shouldCreateMonthlyCharge,
 } from "@/lib/billing";
 import { startOfDayBrt } from "@/lib/timezone";
 
@@ -193,6 +201,246 @@ describe("overdueDays", () => {
 
   it("conta 1 dia na virada do dia seguinte, mesmo com poucas horas", () => {
     expect(overdueDays(brt(2026, 12, 10, 23), brt(2026, 12, 11, 1))).toBe(1);
+  });
+});
+
+describe("daysUntilDue", () => {
+  it("conta 5 dias quando faltam 5 dias para o vencimento", () => {
+    expect(daysUntilDue(brt(2026, 12, 10), brt(2026, 12, 5))).toBe(5);
+  });
+
+  it("é zero no dia do vencimento", () => {
+    expect(daysUntilDue(brt(2026, 12, 10), brt(2026, 12, 10))).toBe(0);
+  });
+
+  it("é negativo depois do vencimento", () => {
+    expect(daysUntilDue(brt(2026, 12, 10), brt(2026, 12, 11))).toBe(-1);
+  });
+
+  it("conta 10 dias quando faltam 10 dias para o vencimento", () => {
+    expect(daysUntilDue(brt(2026, 12, 10), brt(2026, 11, 30))).toBe(10);
+  });
+});
+
+describe("isDueSoon", () => {
+  it("é falso quando faltam 6 dias para o vencimento", () => {
+    expect(isDueSoon(brt(2026, 12, 10), brt(2026, 12, 4))).toBe(false);
+  });
+
+  it("é verdadeiro quando faltam 5 dias para o vencimento", () => {
+    expect(isDueSoon(brt(2026, 12, 10), brt(2026, 12, 5))).toBe(true);
+  });
+
+  it("é verdadeiro no dia do vencimento", () => {
+    expect(isDueSoon(brt(2026, 12, 10), brt(2026, 12, 10))).toBe(true);
+  });
+
+  it("é falso depois do vencimento", () => {
+    expect(isDueSoon(brt(2026, 12, 10), brt(2026, 12, 11))).toBe(false);
+  });
+});
+
+describe("shouldCreateMonthlyCharge", () => {
+  it("não cria a cobrança quando faltam 6 dias para o vencimento", () => {
+    expect(
+      shouldCreateMonthlyCharge(brt(2026, 12, 10), brt(2026, 12, 4)),
+    ).toBe(false);
+  });
+
+  it("cria a cobrança quando faltam 5 dias para o vencimento", () => {
+    expect(
+      shouldCreateMonthlyCharge(brt(2026, 12, 10), brt(2026, 12, 5)),
+    ).toBe(true);
+  });
+
+  it("cria a cobrança no dia do vencimento", () => {
+    expect(
+      shouldCreateMonthlyCharge(brt(2026, 12, 10), brt(2026, 12, 10)),
+    ).toBe(true);
+  });
+
+  it("cria a cobrança quando já venceu", () => {
+    expect(
+      shouldCreateMonthlyCharge(brt(2026, 12, 10), brt(2026, 12, 11)),
+    ).toBe(true);
+  });
+});
+
+describe("lateFineCents", () => {
+  it("é zero sem atraso", () => {
+    expect(lateFineCents(20000, 0)).toBe(0);
+  });
+
+  it("cobra 2% do valor com 1 dia de atraso", () => {
+    expect(lateFineCents(20000, 1)).toBe(400);
+  });
+
+  it("cobra 2% do valor com 15 dias de atraso", () => {
+    expect(lateFineCents(20000, 15)).toBe(400);
+  });
+});
+
+describe("lateInterestCents", () => {
+  it("é zero sem atraso", () => {
+    expect(lateInterestCents(20000, 0)).toBe(0);
+  });
+
+  it("cobra 1% ao mês pro rata die com 1 dia de atraso", () => {
+    expect(lateInterestCents(20000, 1)).toBe(7);
+  });
+
+  it("cobra metade do juro mensal com 15 dias de atraso", () => {
+    expect(lateInterestCents(20000, 15)).toBe(100);
+  });
+
+  it("cobra o juro mensal cheio com 30 dias de atraso", () => {
+    expect(lateInterestCents(20000, 30)).toBe(200);
+  });
+});
+
+describe("amountDueCents", () => {
+  it("não soma nada no dia do vencimento", () => {
+    expect(
+      amountDueCents(20000, brt(2026, 12, 10), brt(2026, 12, 10)),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 0,
+      interestCents: 0,
+      totalCents: 20000,
+      overdueDays: 0,
+    });
+  });
+
+  it("soma multa e 1 dia de juros com 1 dia de atraso", () => {
+    expect(
+      amountDueCents(20000, brt(2026, 12, 10), brt(2026, 12, 11)),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 400,
+      interestCents: 7,
+      totalCents: 20407,
+      overdueDays: 1,
+    });
+  });
+
+  it("soma multa e 15 dias de juros com 15 dias de atraso", () => {
+    expect(
+      amountDueCents(20000, brt(2026, 12, 10), brt(2026, 12, 25)),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 400,
+      interestCents: 100,
+      totalCents: 20500,
+      overdueDays: 15,
+    });
+  });
+
+  it("continua somando juros depois de 15 dias, até o pagamento", () => {
+    expect(
+      amountDueCents(20000, brt(2026, 12, 10), brt(2027, 1, 9)),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 400,
+      interestCents: 200,
+      totalCents: 20600,
+      overdueDays: 30,
+    });
+  });
+});
+
+describe("amountDueForRow", () => {
+  it("soma multa e juros na cobrança manual pendente com atraso", () => {
+    expect(
+      amountDueForRow(
+        {
+          amountCents: 20000,
+          dueDate: brt(2026, 12, 10),
+          method: "manual",
+          status: "pending",
+        },
+        brt(2026, 12, 25),
+      ),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 400,
+      interestCents: 100,
+      totalCents: 20500,
+      overdueDays: 15,
+    });
+  });
+
+  it("não soma nada na cobrança manual pendente sem atraso", () => {
+    expect(
+      amountDueForRow(
+        {
+          amountCents: 20000,
+          dueDate: brt(2026, 12, 10),
+          method: "manual",
+          status: "pending",
+        },
+        brt(2026, 12, 5),
+      ),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 0,
+      interestCents: 0,
+      totalCents: 20000,
+      overdueDays: 0,
+    });
+  });
+
+  it("não soma nada na cobrança recorrente, mesmo com atraso", () => {
+    expect(
+      amountDueForRow(
+        {
+          amountCents: 20000,
+          dueDate: brt(2026, 12, 10),
+          method: "recorrente",
+          status: "pending",
+        },
+        brt(2026, 12, 25),
+      ),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 0,
+      interestCents: 0,
+      totalCents: 20000,
+      overdueDays: 15,
+    });
+  });
+
+  it("não soma nada na cobrança já paga, mesmo com atraso", () => {
+    expect(
+      amountDueForRow(
+        {
+          amountCents: 20000,
+          dueDate: brt(2026, 12, 10),
+          method: "manual",
+          status: "paid",
+        },
+        brt(2026, 12, 25),
+      ),
+    ).toEqual({
+      originalCents: 20000,
+      fineCents: 0,
+      interestCents: 0,
+      totalCents: 20000,
+      overdueDays: 15,
+    });
+  });
+});
+
+describe("isBlockedByOverdueDays", () => {
+  it("não bloqueia com 14 dias de atraso", () => {
+    expect(isBlockedByOverdueDays(14)).toBe(false);
+  });
+
+  it("não bloqueia com 15 dias exatos de atraso", () => {
+    expect(isBlockedByOverdueDays(15)).toBe(false);
+  });
+
+  it("bloqueia quando o atraso supera 15 dias", () => {
+    expect(isBlockedByOverdueDays(16)).toBe(true);
   });
 });
 

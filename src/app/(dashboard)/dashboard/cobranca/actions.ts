@@ -12,6 +12,7 @@ import {
   requireCurrentTenant,
 } from "@/lib/auth";
 import {
+  amountDueForRow,
   monthlyTotalCents,
   nextChargeDate,
   planLabel,
@@ -67,13 +68,17 @@ export async function createManualPaymentAction(
   }
   try {
     const baseUrl = getAppBaseUrl();
+    const due = amountDueForRow(payment, new Date());
     const order = await createCheckoutOrder({
       title: payment.description,
-      amountCents: payment.amountCents,
+      amountCents: due.totalCents,
       externalReference: payment.id,
       payerEmail: user?.email ?? null,
       backUrl: `${baseUrl}/dashboard/cobranca`,
       notificationUrl: `${baseUrl}/api/mercadopago/webhook`,
+      ...(payment.kind === "implementation"
+        ? { maxInstallments: 3 }
+        : {}),
     });
     redirect(order.checkoutUrl);
   } catch (error) {

@@ -10,6 +10,7 @@ import {
 import { isBillingBlocked } from "@/lib/billing";
 import { Button } from "@/components/ui/button";
 import DashboardShell from "@/components/dashboard-shell";
+import BillingAlert from "./billing-alert";
 
 export default async function DashboardLayout({
   children,
@@ -83,6 +84,7 @@ export default async function DashboardLayout({
       pdvEnabled={tenant?.pdvEnabled ?? false}
       logoutButton={logoutButton}
     >
+      {tenant ? <BillingAlert tenant={tenant} /> : null}
       {children}
     </DashboardShell>
   );

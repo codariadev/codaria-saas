@@ -1,5 +1,6 @@
 import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
 import {
+  amountDueForRow,
   confirmPreapprovalAuthorization,
   ensureMonthlyCharge,
   getBillingStatus,
@@ -104,6 +105,12 @@ export default async function BillingPage({
   const status = await getBillingStatus(tenant, now);
   const payments = await listBillingPayments(tenant.id);
   const pendingPayments = payments.filter((row) => row.status === "pending");
+  const pendingWithDue = pendingPayments.map((row) => ({
+    row,
+    due: amountDueForRow(row, now),
+  }));
+  const overdueDue =
+    status.oldestOverdueDue ?? status.currentMonthlyDue;
   const totalCents = monthlyTotalCents(tenant);
   const pagamento = params.pagamento;
   return (
@@ -136,6 +143,20 @@ export default async function BillingPage({
           automaticamente no cartão todo mês.
         </p>
       )}
+      {tenant.billingMethod === "manual" &&
+        status.dueSoon &&
+        !status.blocked &&
+        status.overdueDays === 0 && (
+          <p className="rounded-md bg-amber-400/10 px-3 py-2 text-sm text-amber-300">
+            {status.daysUntilDue === 0
+              ? "A mensalidade vence hoje."
+              : status.daysUntilDue === 1
+                ? "A mensalidade vence amanhã."
+                : `A mensalidade vence em ${status.daysUntilDue} dias.`}{" "}
+            Pague antes do vencimento para evitar a multa de 2% e os juros
+            de 1% ao mês.
+          </p>
+        )}
       {status.blocked && (
         <p className="rounded-md bg-red-400/10 px-3 py-2 text-sm font-medium text-red-300">
           Mensalidade atrasada há {status.overdueDays} dias. O acesso ao
@@ -145,8 +166,20 @@ export default async function BillingPage({
       )}
       {!status.blocked && status.overdueDays > 0 && (
         <p className="rounded-md bg-amber-400/10 px-3 py-2 text-sm text-amber-300">
-          Mensalidade atrasada há {status.overdueDays} dias. O acesso ao
-          sistema é bloqueado após 15 dias de atraso.
+          Mensalidade atrasada há {status.overdueDays}{" "}
+          {status.overdueDays === 1 ? "dia" : "dias"}.
+          {tenant.billingMethod === "manual" &&
+            overdueDue !== null &&
+            overdueDue.totalCents > overdueDue.originalCents && (
+              <>
+                {" "}
+                Valor atual: {formatCents(overdueDue.totalCents)} (original{" "}
+                {formatCents(overdueDue.originalCents)} + multa{" "}
+                {formatCents(overdueDue.fineCents)} + juros{" "}
+                {formatCents(overdueDue.interestCents)}).
+              </>
+            )}{" "}
+          O acesso ao sistema é bloqueado quando o atraso superar 15 dias.
         </p>
       )}
       <div className="grid gap-4 md:grid-cols-2">
@@ -256,7 +289,7 @@ export default async function BillingPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pendingPayments.map((row) => (
+                {pendingWithDue.map(({ row, due }) => (
                   <TableRow
                     key={row.id}
                     className="border-b border-white/10 last:border-0"
@@ -273,7 +306,18 @@ export default async function BillingPage({
                       {formatBrDate(row.dueDate)}
                     </TableCell>
                     <TableCell className="px-4 py-3">
-                      {formatCents(row.amountCents)}
+                      {formatCents(due.totalCents)}
+                      {due.totalCents > due.originalCents && (
+                        <p className="mt-0.5 text-xs text-gray-400">
+                          Original {formatCents(due.originalCents)}
+                          {due.fineCents > 0 && (
+                            <> + multa {formatCents(due.fineCents)}</>
+                          )}
+                          {due.interestCents > 0 && (
+                            <> + juros {formatCents(due.interestCents)}</>
+                          )}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="px-4 py-3 text-right">
                       <PayButton paymentId={row.id} />

@@ -34,6 +34,9 @@ export const PLAN_LABELS: Record<PlanId, string> = {
 export const WHATSAPP_MODULE_CENTS = 4900;
 export const SHARED_DB_SURCHARGE_CENTS = 23000;
 export const OVERDUE_BLOCK_DAYS = 15;
+export const DUE_SOON_DAYS = 5;
+export const LATE_FINE_RATE = 0.02;
+export const LATE_INTEREST_MONTHLY_RATE = 0.01;
 
 export function planPriceCents(plan: string): number {
   return PLAN_PRICES_CENTS[plan as PlanId] ?? PLAN_PRICES_CENTS.essencial;
@@ -123,6 +126,96 @@ export function overdueDays(dueDate: Date, now: Date): number {
   return Math.max(0, Math.floor((todayDay - dueDay) / 86400000));
 }
 
+export function daysUntilDue(dueDate: Date, now: Date): number {
+  const due = brtParts(dueDate);
+  const today = brtParts(now);
+  const dueDay = Date.UTC(due.year, due.month - 1, due.day);
+  const todayDay = Date.UTC(today.year, today.month - 1, today.day);
+  return Math.floor((dueDay - todayDay) / 86400000);
+}
+
+export function isDueSoon(dueDate: Date, now: Date): boolean {
+  const days = daysUntilDue(dueDate, now);
+  return days >= 0 && days <= DUE_SOON_DAYS;
+}
+
+export function shouldCreateMonthlyCharge(
+  dueDate: Date,
+  now: Date,
+): boolean {
+  return daysUntilDue(dueDate, now) <= DUE_SOON_DAYS;
+}
+
+export function lateFineCents(
+  amountCents: number,
+  daysOverdue: number,
+): number {
+  if (daysOverdue <= 0) {
+    return 0;
+  }
+  return Math.round(amountCents * LATE_FINE_RATE);
+}
+
+export function lateInterestCents(
+  amountCents: number,
+  daysOverdue: number,
+): number {
+  if (daysOverdue <= 0) {
+    return 0;
+  }
+  return Math.round(
+    (amountCents * LATE_INTEREST_MONTHLY_RATE * daysOverdue) / 30,
+  );
+}
+
+export type AmountDue = {
+  originalCents: number;
+  fineCents: number;
+  interestCents: number;
+  totalCents: number;
+  overdueDays: number;
+};
+
+export function amountDueCents(
+  amountCents: number,
+  dueDate: Date,
+  now: Date,
+): AmountDue {
+  const days = overdueDays(dueDate, now);
+  const fineCents = lateFineCents(amountCents, days);
+  const interestCents = lateInterestCents(amountCents, days);
+  return {
+    originalCents: amountCents,
+    fineCents,
+    interestCents,
+    totalCents: amountCents + fineCents + interestCents,
+    overdueDays: days,
+  };
+}
+
+export function amountDueForRow(
+  row: Pick<
+    BillingPaymentRow,
+    "amountCents" | "dueDate" | "method" | "status"
+  >,
+  now: Date,
+): AmountDue {
+  if (row.method !== "manual" || row.status !== "pending") {
+    return {
+      originalCents: row.amountCents,
+      fineCents: 0,
+      interestCents: 0,
+      totalCents: row.amountCents,
+      overdueDays: overdueDays(row.dueDate, now),
+    };
+  }
+  return amountDueCents(row.amountCents, row.dueDate, now);
+}
+
+export function isBlockedByOverdueDays(daysOverdue: number): boolean {
+  return daysOverdue > OVERDUE_BLOCK_DAYS;
+}
+
 export function monthLabelPtBr(dueDate: Date): string {
   return dueDate.toLocaleDateString("pt-BR", {
     month: "long",
@@ -165,7 +258,11 @@ export async function listBillingPayments(
 
 export type BillingStatus = {
   currentMonthly: BillingPaymentRow | null;
+  currentMonthlyDue: AmountDue | null;
+  oldestOverdueDue: AmountDue | null;
   nextDueDate: Date;
+  daysUntilDue: number;
+  dueSoon: boolean;
   overdueDays: number;
   blocked: boolean;
   oldestOverdueDueDate: Date | null;
@@ -210,11 +307,25 @@ export async function getBillingStatus(
       ? 0
       : overdueDays(oldestOverdueDueDate, now);
   const blocked =
-    oldestOverdue > OVERDUE_BLOCK_DAYS ||
-    (cycle.exists && overdue > OVERDUE_BLOCK_DAYS && !paidCurrent);
+    isBlockedByOverdueDays(oldestOverdue) ||
+    (cycle.exists &&
+      isBlockedByOverdueDays(overdue) &&
+      !paidCurrent);
   return {
     currentMonthly,
+    currentMonthlyDue:
+      currentMonthly === null
+        ? null
+        : amountDueForRow(currentMonthly, now),
+    oldestOverdueDue:
+      pendingMonthlyOverdue.length === 0
+        ? null
+        : amountDueForRow(pendingMonthlyOverdue[0], now),
     nextDueDate: cycle.dueDate,
+    daysUntilDue: daysUntilDue(cycle.dueDate, now),
+    dueSoon:
+      tenant.billingMethod === "manual" &&
+      isDueSoon(cycle.dueDate, now),
     overdueDays: Math.max(overdue, oldestOverdue),
     blocked,
     oldestOverdueDueDate,
@@ -231,7 +342,7 @@ export async function isBillingBlocked(
       (row) =>
         row.kind === "monthly" &&
         row.status === "pending" &&
-        overdueDays(row.dueDate, now) > OVERDUE_BLOCK_DAYS,
+        isBlockedByOverdueDays(overdueDays(row.dueDate, now)),
     );
     return pendingMonthlyOverdue.length > 0;
   }
@@ -247,7 +358,7 @@ export async function ensureMonthlyCharge(
     return null;
   }
   const cycle = currentMonthlyCycle(tenant.createdAt, now);
-  if (!cycle.exists) {
+  if (!shouldCreateMonthlyCharge(cycle.dueDate, now)) {
     return null;
   }
   const existing = await getMonthlyChargeForCycle(
@@ -308,14 +419,17 @@ export async function applyMpPayment(
     }
     if (payment.status === "approved") {
       const actualCents = Math.round(payment.transaction_amount * 100);
-      if (actualCents !== row.amountCents) {
+      const paidAt = new Date();
+      const due = amountDueForRow(row, paidAt);
+      if (actualCents < row.amountCents || actualCents > due.totalCents) {
         return "amount-mismatch";
       }
       await db
         .update(billingPayments)
         .set({
           status: "paid",
-          paidAt: new Date(),
+          amountCents: actualCents,
+          paidAt,
           mercadoPagoId: payment.id,
         })
         .where(eq(billingPayments.id, row.id));
