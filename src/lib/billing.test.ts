@@ -7,10 +7,12 @@ import {
   daysUntilDue,
   dueDateForCycle,
   firstMonthlyDueDate,
+  getBillingStatus,
   isBlockedByOverdueDays,
   isDueSoon,
   lateFineCents,
   lateInterestCents,
+  listBillingPayments,
   mapOrderToPayment,
   monthLabelPtBr,
   monthlyTotalCents,
@@ -24,13 +26,24 @@ import { startOfDayBrt } from "@/lib/timezone";
 const { mockGetPreapproval, dbMocks } = vi.hoisted(() => {
   const mockGetPreapproval = vi.fn();
   const selectLimit = vi.fn();
-  const selectWhere = vi.fn(() => ({ limit: selectLimit }));
+  const selectOrderBy = vi.fn();
+  const selectWhere = vi.fn(() => ({
+    limit: selectLimit,
+    orderBy: selectOrderBy,
+  }));
   const selectFrom = vi.fn(() => ({ where: selectWhere }));
   const updateWhere = vi.fn();
   const updateSet = vi.fn(() => ({ where: updateWhere }));
   return {
     mockGetPreapproval,
-    dbMocks: { selectLimit, selectWhere, selectFrom, updateWhere, updateSet },
+    dbMocks: {
+      selectLimit,
+      selectOrderBy,
+      selectWhere,
+      selectFrom,
+      updateWhere,
+      updateSet,
+    },
   };
 });
 
@@ -604,5 +617,95 @@ describe("confirmPreapprovalAuthorization", () => {
       confirmPreapprovalAuthorization(tenantId, preapprovalId),
     ).resolves.toBe(false);
     expect(dbMocks.updateSet).not.toHaveBeenCalled();
+  });
+});
+
+describe("getBillingStatus", () => {
+  function tenantFixture(
+    overrides: Partial<Parameters<typeof getBillingStatus>[0]> = {},
+  ): Parameters<typeof getBillingStatus>[0] {
+    return {
+      id: "tenant-123",
+      name: "Salão Teste",
+      branchLabel: "Matriz",
+      slug: "salao-teste-matriz",
+      phone: null,
+      address: null,
+      dbMode: "dedicated",
+      dbUrlEncrypted: null,
+      financeEnabled: true,
+      pdvEnabled: false,
+      schedulingEnabled: true,
+      commissionEnabled: true,
+      commissionMode: "single",
+      plan: "essencial",
+      whatsappEnabled: false,
+      billingMethod: "recorrente",
+      mercadoPagoPreapprovalId: "1ed59ce00a00480b89fa1adf608c7806",
+      createdAt: brt(2026, 11, 10),
+      updatedAt: brt(2026, 11, 10),
+      ...overrides,
+    };
+  }
+
+  function monthlyRowFixture(
+    overrides: Partial<
+      Awaited<ReturnType<typeof listBillingPayments>>[number]
+    > = {},
+  ): Awaited<ReturnType<typeof listBillingPayments>>[number] {
+    return {
+      id: "cobrança-123",
+      tenantId: "tenant-123",
+      kind: "monthly",
+      amountCents: 20000,
+      method: "recorrente",
+      status: "pending",
+      mercadoPagoId: null,
+      dueDate: startOfDayBrt(2026, 12, 10),
+      paidAt: null,
+      description: "Mensalidade — Essencial — dezembro de 2026",
+      createdAt: brt(2026, 12, 10),
+      updatedAt: brt(2026, 12, 10),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dbMocks.selectOrderBy.mockResolvedValue([]);
+  });
+
+  it("não conta atraso do ciclo com assinatura ativa, mesmo passando de 15 dias", async () => {
+    const status = await getBillingStatus(tenantFixture(), brt(2026, 12, 26));
+    expect(status.overdueDays).toBe(0);
+    expect(status.blocked).toBe(false);
+  });
+
+  it("conta atraso e bloqueia pela cobrança pendente vencida, mesmo com assinatura ativa", async () => {
+    dbMocks.selectOrderBy.mockResolvedValue([monthlyRowFixture()]);
+    const at15Days = await getBillingStatus(tenantFixture(), brt(2026, 12, 25));
+    expect(at15Days.overdueDays).toBe(15);
+    expect(at15Days.blocked).toBe(false);
+    const at16Days = await getBillingStatus(tenantFixture(), brt(2026, 12, 26));
+    expect(at16Days.overdueDays).toBe(16);
+    expect(at16Days.blocked).toBe(true);
+  });
+
+  it("conta atraso do ciclo no recorrente sem assinatura ativa", async () => {
+    const status = await getBillingStatus(
+      tenantFixture({ mercadoPagoPreapprovalId: null }),
+      brt(2026, 12, 26),
+    );
+    expect(status.overdueDays).toBe(16);
+    expect(status.blocked).toBe(true);
+  });
+
+  it("conta atraso do ciclo no manual, mesmo com id de assinatura salvo", async () => {
+    const status = await getBillingStatus(
+      tenantFixture({ billingMethod: "manual" }),
+      brt(2026, 12, 26),
+    );
+    expect(status.overdueDays).toBe(16);
+    expect(status.blocked).toBe(true);
   });
 });

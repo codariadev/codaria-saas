@@ -300,8 +300,13 @@ export async function getBillingStatus(
     pendingMonthlyOverdue.length > 0
       ? pendingMonthlyOverdue[0].dueDate
       : null;
+  const subscriptionActive =
+    tenant.billingMethod === "recorrente" &&
+    Boolean(tenant.mercadoPagoPreapprovalId);
   const overdue =
-    cycle.exists && !paidCurrent ? overdueDays(cycle.dueDate, now) : 0;
+    cycle.exists && !paidCurrent && !subscriptionActive
+      ? overdueDays(cycle.dueDate, now)
+      : 0;
   const oldestOverdue =
     oldestOverdueDueDate === null
       ? 0
@@ -309,6 +314,7 @@ export async function getBillingStatus(
   const blocked =
     isBlockedByOverdueDays(oldestOverdue) ||
     (cycle.exists &&
+      !subscriptionActive &&
       isBlockedByOverdueDays(overdue) &&
       !paidCurrent);
   return {
