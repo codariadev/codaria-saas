@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { services } from "@/db/schema";
 import { requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
@@ -14,16 +14,36 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import DeleteButton from "@/components/delete-button";
+import PaginationControls from "@/components/pagination-controls";
+import {
+  PAGE_SIZE,
+  clampPage,
+  pageCount,
+  pageOffset,
+  parsePageParam,
+} from "@/lib/pagination";
 import { deleteServiceAction } from "./actions";
 
-export default async function ServicesPage() {
+export default async function ServicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const tenant = await requireCurrentTenant();
+  const { page: pageParam } = await searchParams;
   const tenantDb = getTenantDb(tenant);
+  const [{ value: total }] = await tenantDb
+    .select({ value: count() })
+    .from(services)
+    .where(eq(services.tenantId, tenant.id));
+  const page = clampPage(parsePageParam(pageParam), total);
   const rows = await tenantDb
     .select()
     .from(services)
     .where(eq(services.tenantId, tenant.id))
-    .orderBy(asc(services.name));
+    .orderBy(asc(services.name))
+    .limit(PAGE_SIZE)
+    .offset(pageOffset(page));
 
   return (
     <div className="space-y-6">
@@ -31,9 +51,9 @@ export default async function ServicesPage() {
         <div>
           <h2 className="text-2xl font-semibold">Serviços</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {rows.length === 0
+            {total === 0
               ? "Nenhum serviço cadastrado ainda."
-              : `${rows.length} ${rows.length === 1 ? "serviço" : "serviços"} em ${tenant.name}.`}
+              : `${total} ${total === 1 ? "serviço" : "serviços"} em ${tenant.name}.`}
           </p>
         </div>
         <Link
@@ -46,7 +66,7 @@ export default async function ServicesPage() {
 
       <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
         <CardContent className="p-0">
-          {rows.length === 0 ? (
+          {total === 0 ? (
             <div className="px-4 py-12 text-center">
               <p className="font-medium">Nenhum serviço por aqui ainda</p>
               <p className="mt-1 text-sm text-gray-400">
@@ -135,6 +155,12 @@ export default async function ServicesPage() {
           )}
         </CardContent>
       </Card>
+
+      <PaginationControls
+        basePath="/dashboard/servicos"
+        page={page}
+        totalPages={pageCount(total)}
+      />
     </div>
   );
 }

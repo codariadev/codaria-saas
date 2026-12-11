@@ -3,7 +3,20 @@ import { redirect } from "next/navigation";
 import { formatCents } from "@/lib/money";
 import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { isSchedulingEnabled } from "@/lib/scheduling";
-import { listAppointments, type AppointmentRow } from "@/lib/appointments";
+import {
+  countAppointments,
+  listAppointmentStarts,
+  listAppointments,
+  type AppointmentRow,
+} from "@/lib/appointments";
+import PaginationControls from "@/components/pagination-controls";
+import {
+  PAGE_SIZE,
+  clampPage,
+  pageCount,
+  pageOffset,
+  parsePageParam,
+} from "@/lib/pagination";
 import type { AppointmentStatus } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -156,20 +169,32 @@ function AppointmentTable({
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ data?: string; vista?: string }>;
+  searchParams: Promise<{ data?: string; vista?: string; page?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
   const receptionistMode = await isReceptionistModeActive();
   if (!isSchedulingEnabled(tenant)) {
     redirect(receptionistMode ? "/dashboard/financeiro" : "/dashboard");
   }
-  const { data, vista } = await searchParams;
+  const { data, vista, page: pageParam } = await searchParams;
   const view = vista === "semana" ? "semana" : "dia";
   const day = parseDayParam(data);
 
   const from = day;
   const to = addDays(day, view === "semana" ? 7 : 1);
-  const rows = await listAppointments(tenant, from, to);
+  const total = await countAppointments(tenant, from, to);
+  const page = clampPage(parsePageParam(pageParam), total);
+  const rows = await listAppointments(tenant, from, to, {
+    limit: PAGE_SIZE,
+    offset: pageOffset(page),
+  });
+  const dayCounts = new Map<string, number>();
+  if (view === "semana") {
+    for (const startsAt of await listAppointmentStarts(tenant, from, to)) {
+      const key = toDayParam(startsAt);
+      dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
+    }
+  }
 
   const step = view === "semana" ? 7 : 1;
   const prevParam = toDayParam(addDays(day, -step));
@@ -192,10 +217,10 @@ export default async function AppointmentsPage({
           <h2 className="text-2xl font-semibold">Agendamentos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {view === "dia"
-              ? rows.length === 0
+              ? total === 0
                 ? `Nenhum agendamento em ${formatDayHeading(day)}.`
-                : `${rows.length} ${rows.length === 1 ? "agendamento" : "agendamentos"} em ${formatDayHeading(day)}.`
-              : `${rows.length} ${rows.length === 1 ? "agendamento" : "agendamentos"} nos próximos 7 dias.`}
+                : `${total} ${total === 1 ? "agendamento" : "agendamentos"} em ${formatDayHeading(day)}.`
+              : `${total} ${total === 1 ? "agendamento" : "agendamentos"} nos próximos 7 dias.`}
           </p>
         </div>
         <Link
@@ -265,7 +290,7 @@ export default async function AppointmentsPage({
       {view === "dia" ? (
         <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
           <CardContent className="p-0">
-            {rows.length === 0 ? (
+            {total === 0 ? (
               <div className="px-4 py-12 text-center">
                 <p className="font-medium">Nenhum agendamento neste dia</p>
                 <p className="mt-1 text-sm text-gray-400">
@@ -287,6 +312,7 @@ export default async function AppointmentsPage({
         <div className="space-y-4">
           {weekDays.map((weekDay) => {
             const dayRows = rowsByDay.get(toDayParam(weekDay)) ?? [];
+            const dayTotal = dayCounts.get(toDayParam(weekDay)) ?? 0;
             return (
               <Card
                 key={toDayParam(weekDay)}
@@ -297,9 +323,9 @@ export default async function AppointmentsPage({
                     {capitalizeFirst(formatDayHeading(weekDay))}
                   </p>
                   <p className="mt-0.5 text-xs text-gray-400">
-                    {dayRows.length === 0
+                    {dayTotal === 0
                       ? "Sem agendamentos"
-                      : `${dayRows.length} ${dayRows.length === 1 ? "agendamento" : "agendamentos"}`}
+                      : `${dayTotal} ${dayTotal === 1 ? "agendamento" : "agendamentos"}`}
                   </p>
                 </div>
                 <CardContent className="p-0">
@@ -315,6 +341,13 @@ export default async function AppointmentsPage({
           })}
         </div>
       )}
+
+      <PaginationControls
+        basePath="/dashboard/agendamentos"
+        params={{ data: dayParam, vista: view }}
+        page={page}
+        totalPages={pageCount(total)}
+      />
     </div>
   );
 }

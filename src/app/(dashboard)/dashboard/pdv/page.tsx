@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
-import { requireCurrentTenant } from "@/lib/auth";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { getSaleAppointment } from "@/lib/appointments";
-import { clients, products, transactions } from "@/db/schema";
+import { products, transactions } from "@/db/schema";
+import { parseSaleItems } from "@/lib/pdv";
 import { brtParts, formatBrDayHeading, formatBrTime } from "@/lib/timezone";
 import { Card, CardContent } from "@/components/ui/card";
 import PdvForm from "./pdv-form";
@@ -12,13 +13,14 @@ import PdvForm from "./pdv-form";
 export default async function PdvPage({
   searchParams,
 }: {
-  searchParams: Promise<{ appointmentId?: string }>;
+  searchParams: Promise<{ appointmentId?: string; items?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
-  const { appointmentId } = await searchParams;
+  const receptionistMode = await isReceptionistModeActive();
+  const { appointmentId, items: itemsParam } = await searchParams;
   const tenantDb = getTenantDb(tenant);
 
-  const allProducts = await tenantDb
+  const initialProducts = await tenantDb
     .select({
       id: products.id,
       name: products.name,
@@ -27,18 +29,11 @@ export default async function PdvPage({
     })
     .from(products)
     .where(eq(products.tenantId, tenant.id))
-    .orderBy(asc(products.name));
+    .orderBy(asc(products.name))
+    .limit(3);
 
   if (!appointmentId) {
     if (!tenant.financeEnabled || !tenant.pdvEnabled) redirect("/dashboard");
-    const allClients = await tenantDb
-      .select({
-        id: clients.id,
-        name: clients.name,
-      })
-      .from(clients)
-      .where(eq(clients.tenantId, tenant.id))
-      .orderBy(asc(clients.name));
     return (
       <div className="space-y-6">
         <div>
@@ -47,7 +42,11 @@ export default async function PdvPage({
             Venda avulsa de produtos, sem agendamento.
           </p>
         </div>
-        <PdvForm mode="standalone" products={allProducts} clients={allClients} />
+        <PdvForm
+          mode="standalone"
+          products={initialProducts}
+          receptionistMode={receptionistMode}
+        />
       </div>
     );
   }
@@ -104,6 +103,32 @@ export default async function PdvPage({
     );
   }
 
+  const initialItems = parseSaleItems(itemsParam ?? "") ?? [];
+  const initialItemProducts =
+    initialItems.length > 0
+      ? await tenantDb
+          .select({
+            id: products.id,
+            name: products.name,
+            priceCents: products.priceCents,
+            quantity: products.quantity,
+          })
+          .from(products)
+          .where(
+            and(
+              eq(products.tenantId, tenant.id),
+              inArray(
+                products.id,
+                initialItems.map((item) => item.productId),
+              ),
+            ),
+          )
+      : [];
+  const knownIds = new Set(initialItemProducts.map((product) => product.id));
+  const validInitialItems = initialItems.filter((item) =>
+    knownIds.has(item.productId),
+  );
+
   return (
     <div className="space-y-6">
       <div>
@@ -121,7 +146,10 @@ export default async function PdvPage({
         professionalName={sale.professionalName}
         dateLabel={dateLabel}
         dayParam={dayParam}
-        products={allProducts}
+        products={initialProducts}
+        receptionistMode={receptionistMode}
+        initialItems={validInitialItems}
+        initialItemProducts={initialItemProducts}
       />
     </div>
   );

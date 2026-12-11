@@ -2,6 +2,14 @@ import Link from "next/link";
 import { isReceptionistModeActive, requireCurrentTenant } from "@/lib/auth";
 import { formatCents } from "@/lib/money";
 import { getMonthlySummary, listTransactions } from "@/lib/finance";
+import PaginationControls from "@/components/pagination-controls";
+import {
+  PAGE_SIZE,
+  clampPage,
+  pageCount,
+  pageOffset,
+  parsePageParam,
+} from "@/lib/pagination";
 import {
   currentMonthBrt,
   formatBrDate,
@@ -68,11 +76,11 @@ function formatDate(date: Date): string {
 export default async function FinancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string }>;
+  searchParams: Promise<{ mes?: string; page?: string }>;
 }) {
   const tenant = await requireCurrentTenant();
   const receptionistMode = await isReceptionistModeActive();
-  const { mes } = await searchParams;
+  const { mes, page: pageParam } = await searchParams;
   const { year, month } = parseMonthParam(mes);
 
   if (!tenant.financeEnabled) {
@@ -103,13 +111,22 @@ export default async function FinancePage({
 
   if (effectiveFinanceScope(tenant.plan, receptionistMode) === "daily") {
     return (
-      <DailyCash tenant={tenant} canDeleteTransactions={!receptionistMode} />
+      <DailyCash
+        tenant={tenant}
+        canDeleteTransactions={!receptionistMode}
+        pageParam={pageParam}
+      />
     );
   }
 
   const { from, to } = monthRangeBrt(year, month);
   const summary = await getMonthlySummary(tenant, year, month);
-  const rows = await listTransactions(tenant, from, to);
+  const total = summary.incomeCount + summary.expenseCount;
+  const page = clampPage(parsePageParam(pageParam), total);
+  const rows = await listTransactions(tenant, from, to, {
+    limit: PAGE_SIZE,
+    offset: pageOffset(page),
+  });
 
   const prev = shiftMonth(year, month, -1);
   const next = shiftMonth(year, month, 1);
@@ -122,9 +139,9 @@ export default async function FinancePage({
         <div>
           <h2 className="text-2xl font-semibold">Financeiro</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {rows.length === 0
+            {total === 0
               ? `Nenhum lançamento em ${monthLabel(year, month)}.`
-              : `${rows.length} ${rows.length === 1 ? "lançamento" : "lançamentos"} em ${monthLabel(year, month)}.`}
+              : `${total} ${total === 1 ? "lançamento" : "lançamentos"} em ${monthLabel(year, month)}.`}
           </p>
         </div>
         <Link
@@ -239,7 +256,7 @@ export default async function FinancePage({
 
       <Card className="overflow-hidden border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
         <CardContent className="p-0">
-          {rows.length === 0 ? (
+          {total === 0 ? (
             <div className="px-4 py-12 text-center">
               <p className="font-medium">Nenhum lançamento neste mês</p>
               <p className="mt-1 text-sm text-gray-400">
@@ -357,6 +374,13 @@ export default async function FinancePage({
           )}
         </CardContent>
       </Card>
+
+      <PaginationControls
+        basePath="/dashboard/financeiro"
+        params={{ mes: monthParam(year, month) }}
+        page={page}
+        totalPages={pageCount(total)}
+      />
     </div>
   );
 }
