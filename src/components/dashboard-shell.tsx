@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { switchTenantAction } from "@/app/(dashboard)/actions";
+import { canAccessReports, canCreateBranch } from "@/lib/plans";
 
 type NavItem = {
   label: string;
@@ -30,6 +31,7 @@ type NavItem = {
   requiresPdv?: boolean;
   requiresScheduling?: boolean;
   requiresOwner?: boolean;
+  requiresReports?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -61,6 +63,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/dashboard/relatorios",
     icon: BarChart3,
     requiresFinance: true,
+    requiresReports: true,
   },
   {
     label: "Cobrança",
@@ -78,6 +81,7 @@ function SidebarContent({
   financeEnabled,
   pdvEnabled,
   schedulingEnabled,
+  plan,
   isOwner,
   onNavigate,
 }: {
@@ -87,6 +91,7 @@ function SidebarContent({
   financeEnabled: boolean;
   pdvEnabled: boolean;
   schedulingEnabled: boolean;
+  plan: string;
   isOwner: boolean;
   onNavigate?: () => void;
 }) {
@@ -121,13 +126,15 @@ function SidebarContent({
             </option>
           ))}
         </select>
-        <Link
-          href="/onboarding"
-          onClick={onNavigate}
-          className="mt-2 block rounded-lg px-2 py-1.5 text-xs font-medium text-gray-400 hover:bg-white/5 hover:text-white"
-        >
-          + Nova filial
-        </Link>
+        {canCreateBranch(plan) && (
+          <Link
+            href="/onboarding"
+            onClick={onNavigate}
+            className="mt-2 block rounded-lg px-2 py-1.5 text-xs font-medium text-gray-400 hover:bg-white/5 hover:text-white"
+          >
+            + Nova filial
+          </Link>
+        )}
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -136,6 +143,7 @@ function SidebarContent({
           if (item.requiresPdv && !pdvEnabled) return null;
           if (item.requiresScheduling && !schedulingEnabled) return null;
           if (item.requiresOwner && !isOwner) return null;
+          if (item.requiresReports && !canAccessReports(plan)) return null;
 
           const Icon = item.icon;
           const isActive = item.href === pathname;
@@ -192,6 +200,7 @@ export default function DashboardShell({
   financeEnabled,
   pdvEnabled,
   schedulingEnabled,
+  plan,
   logoutButton,
   children,
 }: {
@@ -203,6 +212,7 @@ export default function DashboardShell({
   financeEnabled: boolean;
   pdvEnabled: boolean;
   schedulingEnabled: boolean;
+  plan: string;
   logoutButton: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -222,6 +232,7 @@ export default function DashboardShell({
           financeEnabled={financeEnabled}
           pdvEnabled={pdvEnabled}
           schedulingEnabled={schedulingEnabled}
+          plan={plan}
           isOwner={isOwner}
         />
       </aside>
@@ -249,6 +260,7 @@ export default function DashboardShell({
               financeEnabled={financeEnabled}
               pdvEnabled={pdvEnabled}
               schedulingEnabled={schedulingEnabled}
+              plan={plan}
               isOwner={isOwner}
               onNavigate={() => setMenuOpen(false)}
             />

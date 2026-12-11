@@ -9,7 +9,8 @@ import { getCurrentTenantRole, requireCurrentTenant } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
 import { parsePriceToCents } from "@/lib/money";
 import { getVisibleProfessional } from "@/lib/professionals";
-import { startOfDayBrt } from "@/lib/timezone";
+import { startOfDayBrt, todayRangeBrt } from "@/lib/timezone";
+import { financeScope } from "@/lib/plans";
 
 export type TransactionFormState = { error?: string } | null;
 export type CommissionFormState = { error?: string } | null;
@@ -43,7 +44,10 @@ export async function createTransactionAction(
   const amount = parsePriceToCents(String(formData.get("amount") ?? ""));
   const description = String(formData.get("description") ?? "").trim();
   const category = String(formData.get("category") ?? "").trim() || null;
-  const date = parseBrDate(String(formData.get("date") ?? ""));
+  const date =
+    financeScope(tenant.plan) === "daily"
+      ? todayRangeBrt().from
+      : parseBrDate(String(formData.get("date") ?? ""));
   const professionalId = String(formData.get("professionalId") ?? "") || null;
 
   if (type !== "income" && type !== "expense") {

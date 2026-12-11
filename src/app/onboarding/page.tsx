@@ -8,6 +8,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import OnboardingForm from "./form";
+import { canCreateBranchForExistingPlans } from "@/lib/plans";
+import Link from "next/link";
 
 export default async function OnboardingPage() {
   const user = await getCurrentUser();
@@ -22,6 +24,11 @@ export default async function OnboardingPage() {
 
   const userTenants = await getUserTenants(user.id);
   const isFirst = userTenants.length === 0;
+  const branchBlocked = !canCreateBranchForExistingPlans(
+    userTenants
+      .filter((t) => t.role === "owner")
+      .map((t) => t.tenant.plan),
+  );
   const businessName = isFirst ? null : userTenants[0].tenant.name;
 
   return (
@@ -38,7 +45,23 @@ export default async function OnboardingPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <OnboardingForm isFirst={isFirst} businessName={businessName} />
+          {branchBlocked ? (
+            <div className="space-y-4 text-center">
+              <p className="text-sm text-gray-300">
+                O plano Essencial inclui uma filial só. Para abrir outra
+                filial, é preciso subir para o plano Profissional — fale
+                com o Lucas.
+              </p>
+              <Link
+                href="/dashboard"
+                className="inline-flex h-9 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+              >
+                Voltar para o painel
+              </Link>
+            </div>
+          ) : (
+            <OnboardingForm isFirst={isFirst} businessName={businessName} />
+          )}
         </CardContent>
       </Card>
     </div>

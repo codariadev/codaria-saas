@@ -83,6 +83,7 @@ export default async function DashboardLayout({
       financeEnabled={tenant?.financeEnabled ?? false}
       pdvEnabled={tenant?.pdvEnabled ?? false}
       schedulingEnabled={tenant?.schedulingEnabled ?? false}
+      plan={tenant?.plan ?? "essencial"}
       logoutButton={logoutButton}
     >
       {tenant ? <BillingAlert tenant={tenant} /> : null}

@@ -10,7 +10,15 @@ import {
   requireCurrentTenant,
 } from "@/lib/auth";
 import { getTenantDb } from "@/lib/tenant-db";
-import { getVisibleProfessional } from "@/lib/professionals";
+import {
+  getVisibleProfessional,
+  listVisibleProfessionals,
+} from "@/lib/professionals";
+import {
+  activeProfessionalLimit,
+  countActiveProfessionals,
+  exceedsActiveProfessionalLimit,
+} from "@/lib/plans";
 import { parseCommissionPercent } from "@/lib/finance";
 
 export type ProfessionalFormState = { error?: string } | null;
@@ -23,16 +31,56 @@ function readFields(formData: FormData) {
   };
 }
 
-async function readSelectedTenantIds(
-  formData: FormData,
-): Promise<string[]> {
+async function readSelectedTenants(formData: FormData) {
   const user = await getCurrentUser();
-  if (!user) return [];
-  const ownedTenantIds = (await getUserTenants(user.id)).map(
-    (t) => t.tenant.id,
-  );
+  if (!user) return { tenantIds: [] as string[], userTenants: [] };
+  const userTenants = await getUserTenants(user.id);
+  const ownedTenantIds = userTenants.map((t) => t.tenant.id);
   const selected = [...new Set(formData.getAll("tenantIds").map(String))];
-  return selected.filter((id) => ownedTenantIds.includes(id));
+  return {
+    tenantIds: selected.filter((id) => ownedTenantIds.includes(id)),
+    userTenants,
+  };
+}
+
+async function checkActiveProfessionalLimit(input: {
+  tenant: Awaited<ReturnType<typeof requireCurrentTenant>>;
+  userTenants: Awaited<ReturnType<typeof getUserTenants>>;
+  selectedTenantIds: string[];
+  willBeActive: boolean;
+  professionalId?: string;
+}): Promise<string | null> {
+  if (!input.willBeActive) return null;
+  for (const tenantId of input.selectedTenantIds) {
+    const branch = input.userTenants.find(
+      (t) => t.tenant.id === tenantId,
+    )?.tenant;
+    if (!branch || activeProfessionalLimit(branch.plan) === null) {
+      continue;
+    }
+    const visible = await listVisibleProfessionals({
+      ...input.tenant,
+      id: tenantId,
+    });
+    const activeVisible = visible.filter(
+      (professional) => professional.active,
+    );
+    const alreadyCounted = input.professionalId
+      ? activeVisible.some(
+          (professional) => professional.id === input.professionalId,
+        )
+      : false;
+    if (alreadyCounted) continue;
+    if (
+      exceedsActiveProfessionalLimit(
+        branch.plan,
+        countActiveProfessionals(activeVisible) + 1,
+      )
+    ) {
+      return "O plano Essencial permite até 2 profissionais ativos por filial. Desative um profissional ou suba para o plano Profissional.";
+    }
+  }
+  return null;
 }
 
 async function resolveOwnerUserId(
@@ -94,9 +142,18 @@ export async function createProfessionalAction(
     };
   }
 
-  const selectedTenantIds = await readSelectedTenantIds(formData);
+  const { tenantIds: selectedTenantIds, userTenants } =
+    await readSelectedTenants(formData);
   const tenantIds =
     selectedTenantIds.length > 0 ? selectedTenantIds : [tenant.id];
+
+  const limitError = await checkActiveProfessionalLimit({
+    tenant,
+    userTenants,
+    selectedTenantIds: tenantIds,
+    willBeActive: fields.active,
+  });
+  if (limitError) return { error: limitError };
 
   const userId = await resolveOwnerUserId(tenant.id, formData, null);
   if (
@@ -162,12 +219,22 @@ export async function updateProfessionalAction(
     };
   }
 
-  const selectedTenantIds = await readSelectedTenantIds(formData);
+  const { tenantIds: selectedTenantIds, userTenants } =
+    await readSelectedTenants(formData);
   if (selectedTenantIds.length === 0) {
     return {
       error: "Selecione ao menos uma filial onde o profissional atende.",
     };
   }
+
+  const limitError = await checkActiveProfessionalLimit({
+    tenant,
+    userTenants,
+    selectedTenantIds,
+    willBeActive: fields.active,
+    professionalId: id,
+  });
+  if (limitError) return { error: limitError };
 
   const userId = await resolveOwnerUserId(
     tenant.id,

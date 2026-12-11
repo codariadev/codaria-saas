@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import {
   createSession,
   getCurrentUser,
+  getUserTenants,
 } from "@/lib/auth";
+import { canCreateBranchForExistingPlans } from "@/lib/plans";
 import { createTenantWithOwner } from "@/lib/tenants";
 import { isValidSlug } from "@/lib/slug";
 
@@ -16,6 +18,20 @@ export async function createTenantAction(
 ): Promise<CreateTenantState> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+
+  const ownedTenants = (await getUserTenants(user.id)).filter(
+    (t) => t.role === "owner",
+  );
+  if (
+    !canCreateBranchForExistingPlans(
+      ownedTenants.map((t) => t.tenant.plan),
+    )
+  ) {
+    return {
+      error:
+        "O plano Essencial inclui uma filial só. Para abrir outra filial, é preciso subir para o plano Profissional — fale com o Lucas.",
+    };
+  }
 
   const name = String(formData.get("name") ?? "").trim();
   const branchLabel = String(formData.get("branchLabel")?? "").trim();

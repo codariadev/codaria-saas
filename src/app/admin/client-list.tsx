@@ -164,6 +164,12 @@ export default function AdminClientList({
                   <Button
                     variant="default"
                     size="sm"
+                    disabled={client.branches[0]?.plan === "essencial"}
+                    title={
+                      client.branches[0]?.plan === "essencial"
+                        ? "Plano Essencial inclui uma filial só. Suba para o Profissional antes de criar outra."
+                        : undefined
+                    }
                     onClick={() =>
                       setModal({
                         mode: "create-branch",

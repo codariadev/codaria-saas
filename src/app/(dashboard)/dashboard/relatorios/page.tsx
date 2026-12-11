@@ -7,6 +7,7 @@ import {
   getRevenueByService,
 } from "@/lib/finance";
 import { currentMonthBrt, monthRangeBrt } from "@/lib/timezone";
+import { canAccessReports } from "@/lib/plans";
 import {
   Card,
   CardContent,
@@ -86,6 +87,32 @@ export default async function ReportsPage({
             <p className="mt-1 text-sm text-gray-400">
               Quem define os módulos é o Lucas, na hora da contratação do
               sistema. Fale com ele para incluir o Financeiro no seu plano.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!canAccessReports(tenant.plan)) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-2xl font-semibold">Relatórios</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Comissões a pagar e receita por serviço.
+          </p>
+        </div>
+
+        <Card className="border-0 bg-surface text-surface-foreground shadow-lg shadow-black/20">
+          <CardContent className="px-4 py-12 text-center">
+            <p className="font-medium">
+              Os Relatórios fazem parte do plano Profissional
+            </p>
+            <p className="mt-1 text-sm text-gray-400">
+              No plano Essencial o Financeiro é o caixa do dia. Fale com o
+              Lucas para subir para o Profissional e liberar os
+              Relatórios.
             </p>
           </CardContent>
         </Card>

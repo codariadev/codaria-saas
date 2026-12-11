@@ -19,6 +19,10 @@ import {
   type BaselineResult,
 } from "@/lib/neon";
 import { parsePriceToCents } from "@/lib/money";
+import {
+  applyPlanModuleLimits,
+  canCreateBranchForExistingPlans,
+} from "@/lib/plans";
 import { formatBrDate, startOfDayBrt } from "@/lib/timezone";
 import {
   cancelPreapproval,
@@ -130,8 +134,12 @@ export async function createClientAction(
   const pdvEnabled = formData.get("pdvEnabled") === "on";
   const schedulingEnabled = formData.get("schedulingEnabled") === "on";
   const billing = parseBillingFields(formData);
+  const modules = applyPlanModuleLimits(billing.plan, {
+    pdvEnabled,
+    whatsappEnabled: billing.whatsappEnabled,
+  });
 
-  if (pdvEnabled && !financeEnabled) {
+  if (modules.pdvEnabled && !financeEnabled) {
     return {
       error: "O PDV precisa do módulo Financeiro habilitado.",
     };
@@ -154,6 +162,32 @@ export async function createClientAction(
     dbMode !== "dedicated-existing"
   ) {
     return { error: "Modo do banco inválido." };
+  }
+
+  const existingOwner = await getUserByEmail(ownerEmail);
+  if (existingOwner) {
+    const ownedRows = await db
+      .select({ name: tenants.name, plan: tenants.plan })
+      .from(memberships)
+      .innerJoin(tenants, eq(memberships.tenantId, tenants.id))
+      .where(
+        and(
+          eq(memberships.userId, existingOwner.id),
+          eq(memberships.role, "owner"),
+        ),
+      );
+    const sameClientPlans = ownedRows
+      .filter((row) => row.name.toLowerCase() === name.toLowerCase())
+      .map((row) => row.plan);
+    if (
+      sameClientPlans.length > 0 &&
+      !canCreateBranchForExistingPlans(sameClientPlans)
+    ) {
+      return {
+        error:
+          "Este cliente está no plano Essencial, que inclui uma filial só. Suba o plano para Profissional antes de criar outra filial.",
+      };
+    }
   }
 
   const [slugOwner] = await db
@@ -215,7 +249,7 @@ export async function createClientAction(
   }
 
 
-  let owner = await getUserByEmail(ownerEmail);
+  let owner = existingOwner;
   let tempPassword: string | undefined;
   if (!owner) {
     tempPassword = generateTempPassword();
@@ -233,10 +267,10 @@ export async function createClientAction(
       dbMode: dbMode === "shared" ? "shared" : "dedicated",
       dbUrlEncrypted,
       financeEnabled,
-      pdvEnabled,
+      pdvEnabled: modules.pdvEnabled,
       schedulingEnabled,
       plan: billing.plan,
-      whatsappEnabled: billing.whatsappEnabled,
+      whatsappEnabled: modules.whatsappEnabled,
       billingMethod: billing.billingMethod,
     })
     .returning();
@@ -288,9 +322,13 @@ export async function updateClientAction(
   const pdvEnabled = formData.get("pdvEnabled") === "on";
   const schedulingEnabled = formData.get("schedulingEnabled") === "on";
   const billing = parseBillingFields(formData);
+  const modules = applyPlanModuleLimits(billing.plan, {
+    pdvEnabled,
+    whatsappEnabled: billing.whatsappEnabled,
+  });
 
   if (!id) return { error: "Cliente não encontrado." };
-  if (pdvEnabled && !financeEnabled) {
+  if (modules.pdvEnabled && !financeEnabled) {
     return {
       error: "O PDV precisa do módulo Financeiro habilitado.",
     };
@@ -318,9 +356,12 @@ export async function updateClientAction(
   const hadPreapproval = Boolean(tenant.mercadoPagoPreapprovalId);
   const billingChanged =
     billing.plan !== tenant.plan ||
-    billing.whatsappEnabled !== tenant.whatsappEnabled ||
+    modules.whatsappEnabled !== tenant.whatsappEnabled ||
     billing.billingMethod !== tenant.billingMethod;
-  await cancelPreapprovalIfBillingChanged(tenant, billing);
+  await cancelPreapprovalIfBillingChanged(tenant, {
+    ...billing,
+    whatsappEnabled: modules.whatsappEnabled,
+  });
 
   await db
     .update(tenants)
@@ -331,10 +372,10 @@ export async function updateClientAction(
       phone,
       address,
       financeEnabled,
-      pdvEnabled,
+      pdvEnabled: modules.pdvEnabled,
       schedulingEnabled,
       plan: billing.plan,
-      whatsappEnabled: billing.whatsappEnabled,
+      whatsappEnabled: modules.whatsappEnabled,
       billingMethod: billing.billingMethod,
       mercadoPagoPreapprovalId:
         hadPreapproval && billingChanged

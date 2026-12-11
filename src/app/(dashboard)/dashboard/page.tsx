@@ -21,7 +21,8 @@ import {
 import { getTenantDb } from "@/lib/tenant-db";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import { formatCents } from "@/lib/money";
-import { getMonthlySummary } from "@/lib/finance";
+import { getMonthlySummary, listTransactions } from "@/lib/finance";
+import { financeScope } from "@/lib/plans";
 import {
   currentMonthBrt,
   formatBrDate,
@@ -45,6 +46,7 @@ export default async function DashboardPage() {
   let clientsCount = 0;
   let todayAppointments = 0;
   let monthBalanceCents: number | null = null;
+  let dayBalanceCents: number | null = null;
 
   if (tenant) {
     const [team] = await db
@@ -87,9 +89,19 @@ export default async function DashboardPage() {
   }
 
   if (tenant?.financeEnabled) {
-    const { year, month } = currentMonthBrt();
-    const summary = await getMonthlySummary(tenant, year, month);
-    monthBalanceCents = summary.balanceCents;
+    if (financeScope(tenant.plan) === "daily") {
+      const { from, to } = todayRangeBrt();
+      const rows = await listTransactions(tenant, from, to);
+      dayBalanceCents = rows.reduce(
+        (sum, row) =>
+          sum + (row.type === "income" ? row.amountCents : -row.amountCents),
+        0,
+      );
+    } else {
+      const { year, month } = currentMonthBrt();
+      const summary = await getMonthlySummary(tenant, year, month);
+      monthBalanceCents = summary.balanceCents;
+    }
   }
 
   const memberSince = user?.createdAt
@@ -147,9 +159,11 @@ export default async function DashboardPage() {
     {
       title: "Financeiro",
       description:
-        tenant?.financeEnabled && monthBalanceCents !== null
-          ? `Saldo do mês: ${formatCents(monthBalanceCents)}.`
-          : "Módulo não incluído no plano deste estabelecimento.",
+        tenant?.financeEnabled && dayBalanceCents !== null
+          ? `Saldo do dia: ${formatCents(dayBalanceCents)}.`
+          : tenant?.financeEnabled && monthBalanceCents !== null
+            ? `Saldo do mês: ${formatCents(monthBalanceCents)}.`
+            : "Módulo não incluído no plano deste estabelecimento.",
       icon: Wallet,
       href: tenant?.financeEnabled ? "/dashboard/financeiro" : undefined,
       soon: false,

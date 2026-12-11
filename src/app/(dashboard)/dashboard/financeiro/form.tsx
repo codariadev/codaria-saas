@@ -31,11 +31,13 @@ function maskDate(value: string): string {
 export default function TransactionForm({
   professionals,
   defaultDate,
+  dailyCash = false,
   action,
   submitLabel,
 }: {
   professionals: FinanceProfessional[];
   defaultDate: string;
+  dailyCash?: boolean;
   action: (
     prevState: TransactionFormState,
     formData: FormData,
@@ -119,6 +121,7 @@ export default function TransactionForm({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
+        {!dailyCash && (
         <div className="space-y-2">
           <Label htmlFor="date" className={labelClass}>
             Data
@@ -136,6 +139,7 @@ export default function TransactionForm({
             className={inputClass}
           />
         </div>
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="professionalId" className={labelClass}>
@@ -165,6 +169,13 @@ export default function TransactionForm({
           </p>
         </div>
       </div>
+
+      {dailyCash && (
+        <p className="text-xs text-gray-400">
+          No plano Essencial o Financeiro é o caixa do dia: o lançamento
+          entra com a data de hoje.
+        </p>
+      )}
 
       <Button
         type="submit"

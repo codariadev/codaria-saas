@@ -5,6 +5,7 @@ import { listVisibleProfessionals } from "@/lib/professionals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import TransactionForm from "../form";
 import { createTransactionAction } from "../actions";
+import { financeScope } from "@/lib/plans";
 
 export default async function NewTransactionPage() {
   const tenant = await requireCurrentTenant();
@@ -41,6 +42,7 @@ export default async function NewTransactionPage() {
               name: professional.name,
             }))}
             defaultDate={isoDate}
+            dailyCash={financeScope(tenant.plan) === "daily"}
             action={createTransactionAction}
             submitLabel="Criar lançamento"
           />

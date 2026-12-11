@@ -381,14 +381,19 @@ export default function ClientForm({
               name="plan"
               value="essencial"
               checked={plan === "essencial"}
-              onChange={() => setPlan("essencial")}
+              onChange={() => {
+                setPlan("essencial");
+                setPdvEnabled(false);
+                setWhatsappEnabled(false);
+              }}
               className="mt-0.5 size-4 accent-brand"
             />
             <span>
               <span className="font-medium text-white">Essencial</span>
               <span className="block text-xs text-gray-400">
-                R$ 200,00/mês. Preço base — os módulos são escolhidos
-                abaixo.
+                R$ 200,00/mês. Preço base — uma filial, equipe de até 2
+                profissionais ativos e Financeiro em caixa do dia.
+                Produtos+PDV, WhatsApp e Relatórios são do Profissional.
               </span>
             </span>
           </label>
@@ -404,8 +409,9 @@ export default function ClientForm({
             <span>
               <span className="font-medium text-white">Profissional</span>
               <span className="block text-xs text-gray-400">
-                R$ 350,00/mês. Preço base — os módulos são escolhidos
-                abaixo.
+                R$ 350,00/mês. Preço base — filiais e equipe sem limite,
+                Financeiro completo e Relatórios. Os módulos são
+                escolhidos abaixo.
               </span>
             </span>
           </label>
@@ -463,9 +469,10 @@ export default function ClientForm({
           <input
             type="checkbox"
             name="whatsappEnabled"
-            checked={whatsappEnabled}
+            checked={whatsappEnabled && plan === "profissional"}
+            disabled={plan === "essencial"}
             onChange={(e) => setWhatsappEnabled(e.target.checked)}
-            className="mt-0.5 size-4 accent-brand"
+            className="mt-0.5 size-4 accent-brand disabled:cursor-not-allowed disabled:opacity-40"
           />
           <span>
             <span className="font-medium text-white">
@@ -476,6 +483,11 @@ export default function ClientForm({
               O custo por mensagem da Meta é pago pelo cliente, direto na
               conta dele.
             </span>
+            {plan === "essencial" && (
+              <span className="block text-xs text-amber-300">
+                Disponível no plano Profissional.
+              </span>
+            )}
           </span>
         </label>
       </div>
@@ -509,8 +521,8 @@ export default function ClientForm({
           <input
             type="checkbox"
             name="pdvEnabled"
-            checked={pdvEnabled}
-            disabled={!financeEnabled}
+            checked={pdvEnabled && plan === "profissional"}
+            disabled={!financeEnabled || plan === "essencial"}
             onChange={(e) => setPdvEnabled(e.target.checked)}
             className="mt-0.5 size-4 accent-brand disabled:cursor-not-allowed disabled:opacity-40"
           />
@@ -523,10 +535,16 @@ export default function ClientForm({
               fechamento do agendamento). Precisa do módulo Financeiro
               habilitado, porque o PDV grava a receita nele.
             </span>
-            {!financeEnabled && (
+            {plan === "essencial" ? (
               <span className="block text-xs text-amber-300">
-                Habilite o módulo Financeiro para incluir o PDV.
+                Disponível no plano Profissional.
               </span>
+            ) : (
+              !financeEnabled && (
+                <span className="block text-xs text-amber-300">
+                  Habilite o módulo Financeiro para incluir o PDV.
+                </span>
+              )
             )}
           </span>
         </label>

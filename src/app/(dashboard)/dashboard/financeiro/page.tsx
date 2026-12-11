@@ -22,6 +22,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import TransactionActions from "./transaction-actions";
+import DailyCash from "./daily-cash";
+import { financeScope } from "@/lib/plans";
 
 function parseMonthParam(raw: string | undefined): {
   year: number;
@@ -96,6 +98,10 @@ export default async function FinancePage({
         </Card>
       </div>
     );
+  }
+
+  if (financeScope(tenant.plan) === "daily") {
+    return <DailyCash tenant={tenant} />;
   }
 
   const { from, to } = monthRangeBrt(year, month);
