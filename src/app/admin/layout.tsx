@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { destroySession } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
+import { APP_VERSION } from "@/lib/version";
 
 export default async function AdminLayout({
   children,
@@ -29,7 +30,7 @@ export default async function AdminLayout({
               </span>
             </p>
             <p className="mt-0.5 truncate text-xs text-gray-400">
-              {user.name ?? user.email}
+              {user.name ?? user.email} · v{APP_VERSION}
             </p>
           </div>
           <form action={logout}>

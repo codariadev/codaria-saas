@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { APP_VERSION } from "@/lib/version";
 import { switchTenantAction } from "@/app/(dashboard)/actions";
 import { canAccessReports, canCreateBranch } from "@/lib/plans";
 
@@ -219,7 +220,7 @@ function SidebarContent({
       </nav>
 
       <div className="border-t border-white/10 px-5 py-3">
-        <p className="text-xs text-gray-500">Codaria SaaS v0.1.0</p>
+        <p className="text-xs text-gray-500">Codaria SaaS v{APP_VERSION}</p>
       </div>
     </div>
   );
