@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/*": ["./drizzle/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -11,7 +14,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      allowedOrigins: ["localhost:3000", "vigilant-barnacle-9q67qgr67g4c7wvr-3000.app.github.dev"],
+      allowedOrigins: ["localhost:3000", "vigilant-barnacle-9q67qgr67g4c7wvr-3000.app.github.dev", "codariasaas.vercel.app"],
     },
   },
 };
